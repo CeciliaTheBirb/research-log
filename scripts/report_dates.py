@@ -13,7 +13,8 @@ def with_date_navigation(page, date):
         + f'><span aria-hidden="true">▤</span><span>{label}</span></a>'
         for day, url, label in entries)
     sections = ([('model-design', '模型设计与训练细节'), ('results', '定性与定量结果'),
-                 ('quality-results', '质量指标'), ('sharpness', '是真的更糊吗'), ('findings', 'Findings')]
+                 ('quality-results', '质量指标'), ('sharpness', '是真的更糊吗'),
+                 ('throughput-results', '推理速度'), ('findings', 'Findings')]
                 if date == '2026-11-29' else
                 [('results', '同步对比视频'), ('rain-results', '雨后六视图'), ('quality-results', '质量指标'),
                  ('throughput-results', '推理速度'), ('history-feedback', '历史反馈对照'),

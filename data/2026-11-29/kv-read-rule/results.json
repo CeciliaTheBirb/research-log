@@ -1,286 +1,691 @@
 {
-  "entry": "2026-11-29",
-  "title": "按流水线读法重训，消除分块接缝",
-  "baseline_note": "参照是 clean 学生：同一个 warm start，每个块去噪完都额外重编码一次干净 KV，后面的块永远读到干净版本。它没有接缝，但必须串行——上一块彻底算完，下一块才能开始。所以它是这条路线上接缝的下界参照，也是本页唯一的对照行。",
-  "evaluation": {
-    "job": 150191,
-    "hardware": "1 × NVIDIA RTX A6000",
-    "elapsed": "00:46:38",
-    "sessions": {
-      "pilot": 12,
-      "extension": 24,
-      "all": 36
-    },
-    "seeds_per_session": 2,
-    "clips_per_variant": 72,
-    "bootstrap": {
-      "method": "paired session bootstrap",
-      "resamples": 4000,
-      "rng": 0
-    }
+ "entry": "2026-11-29",
+ "title": "按流水线读法重训：从五个设备到四张卡",
+ "baseline_note": "参照是 clean 学生：同一个 warm start，每个块去噪完都额外重编码一次干净 KV，后面的块永远读到干净版本。它没有接缝，但必须串行——上一块彻底算完，下一块才能开始。所以它是这条路线上接缝的下界参照，也是本页唯一的对照行。",
+ "evaluation": {
+  "job": 150191,
+  "hardware": "1 × NVIDIA RTX A6000",
+  "elapsed": "00:46:38",
+  "sessions": {
+   "pilot": 12,
+   "extension": 24,
+   "all": 36
   },
-  "training": {
-    "job": 150042,
-    "hardware": "4 × NVIDIA RTX A6000（单节点）",
-    "parallel": {
-      "world": 4,
-      "dp": 1,
-      "sp": 4
-    },
-    "steps": 2000,
-    "ckpt_every": 500,
-    "seconds_per_step": 27.3,
-    "elapsed": "15:16:25",
-    "exit": "COMPLETED",
-    "warm_start": "edge-text-causal-s1-step12550",
-    "warm_start_sha256": "56bf78e2f18bb7bae12f6856018ec9adbfe44bce20ccbb00975aaf38e240f900",
-    "lr": 2e-06,
-    "seed": 0,
-    "history_window": 9,
-    "forwards_per_rollout": {
-      "denoise": 40,
-      "clean_commit": 10,
-      "total": 50
-    },
-    "val_loss": {
-      "1000": 0.1672,
-      "1500": 0.167,
-      "1700": 0.1668,
-      "2000": 0.1672
-    }
-  },
-  "seam": {
-    "metric": "chunk 跳变 = 九个交界帧的帧间差之和 ÷ 它们前后各 4 帧帧间差均值之和",
-    "variants": [
-      {
-        "id": "reference",
-        "name": "真实视频",
-        "chunk": 0.987,
-        "ci": [
-          0.938,
-          1.032
-        ]
-      },
-      {
-        "id": "clean",
-        "name": "clean 学生（必须串行）",
-        "chunk": 1.017,
-        "ci": [
-          0.989,
-          1.049
-        ]
-      },
-      {
-        "id": "wave1000",
-        "name": "流水线读法 · 1000 步",
-        "chunk": 0.995,
-        "ci": [
-          0.965,
-          1.026
-        ]
-      },
-      {
-        "id": "wave1500",
-        "name": "流水线读法 · 1500 步",
-        "chunk": 1.011,
-        "ci": [
-          0.976,
-          1.046
-        ]
-      },
-      {
-        "id": "wave2000",
-        "name": "流水线读法 · 2000 步",
-        "chunk": 1.014,
-        "ci": [
-          0.982,
-          1.048
-        ]
-      }
-    ],
-    "vs_clean": {
-      "wave1000": {
-        "chunk": -0.022,
-        "ci": [
-          -0.047,
-          0.006
-        ]
-      },
-      "wave1500": {
-        "chunk": -0.006,
-        "ci": [
-          -0.038,
-          0.031
-        ]
-      },
-      "wave2000": {
-        "chunk": -0.003,
-        "ci": [
-          -0.029,
-          0.03
-        ]
-      }
-    },
-    "between": {
-      "1500-1000": {
-        "chunk": 0.015,
-        "ci": [
-          -0.002,
-          0.033
-        ]
-      },
-      "2000-1500": {
-        "chunk": 0.004,
-        "ci": [
-          -0.017,
-          0.022
-        ]
-      }
-    }
-  },
-  "quality": {
-    "absolute": [
-      {
-        "id": "clean",
-        "lpips": 0.3746,
-        "psnr": 17.4154,
-        "ssim": 0.5777
-      },
-      {
-        "id": "wave1000",
-        "lpips": 0.3626,
-        "psnr": 16.9189,
-        "ssim": 0.5501
-      },
-      {
-        "id": "wave1500",
-        "lpips": 0.3766,
-        "psnr": 16.7789,
-        "ssim": 0.5472
-      },
-      {
-        "id": "wave2000",
-        "lpips": 0.3915,
-        "psnr": 16.3174,
-        "ssim": 0.5374
-      }
-    ],
-    "vs_clean": {
-      "wave1000": {
-        "lpips": [
-          -0.012,
-          -0.0203,
-          -0.0039
-        ],
-        "psnr": [
-          -0.4965,
-          -0.7111,
-          -0.2751
-        ],
-        "ssim": [
-          -0.0276,
-          -0.0342,
-          -0.0209
-        ]
-      },
-      "wave1500": {
-        "lpips": [
-          0.002,
-          -0.0055,
-          0.0095
-        ],
-        "psnr": [
-          -0.6365,
-          -0.8433,
-          -0.4306
-        ],
-        "ssim": [
-          -0.0305,
-          -0.0362,
-          -0.0252
-        ]
-      },
-      "wave2000": {
-        "lpips": [
-          0.0169,
-          0.0078,
-          0.0258
-        ],
-        "psnr": [
-          -1.098,
-          -1.3691,
-          -0.8423
-        ],
-        "ssim": [
-          -0.0403,
-          -0.0476,
-          -0.0338
-        ]
-      }
-    },
-    "between": {
-      "1500-1000": {
-        "lpips": [
-          0.014,
-          0.0092,
-          0.0189
-        ],
-        "psnr": [
-          -0.14,
-          -0.2515,
-          -0.0274
-        ]
-      },
-      "2000-1500": {
-        "lpips": [
-          0.0149,
-          0.0096,
-          0.0199
-        ],
-        "psnr": [
-          -0.4615,
-          -0.6327,
-          -0.3063
-        ]
-      }
-    }
-  },
-  "sharpness": {
-    "note": "无参照高频能量，用来区分「画面退化」与「只是偏离真实未来」。36 个会话按会话配对，4000 次自助，rng 0。",
-    "sobel": {
-      "wave1000": 5.8319,
-      "wave2000": 5.5512,
-      "reference": 6.27,
-      "diff": [
-        -0.2808,
-        -0.3539,
-        -0.2097
-      ]
-    },
-    "laplacian": {
-      "wave1000": 230.7,
-      "wave2000": 212.5,
-      "reference": 300.6,
-      "diff": [
-        -18.2,
-        -22.8,
-        -13.7
-      ]
-    },
-    "clips_where_2000_softer": "72 条里 65 条",
-    "clips_where_2000_sharper": "72 条里 7 条",
-    "median_pct": -4.9,
-    "per_block_pct": [
-      -1.9,
-      -3.3,
-      -3.5,
-      -4.1,
-      -3.9,
-      -4.8,
-      -5.3,
-      -6.7,
-      -7.8,
-      -8.3
-    ]
+  "seeds_per_session": 2,
+  "clips_per_variant": 72,
+  "bootstrap": {
+   "method": "paired session bootstrap",
+   "resamples": 4000,
+   "rng": 0
   }
+ },
+ "training": {
+  "job": 150042,
+  "hardware": "4 × NVIDIA RTX A6000（单节点）",
+  "parallel": {
+   "world": 4,
+   "dp": 1,
+   "sp": 4
+  },
+  "steps": 2000,
+  "ckpt_every": 500,
+  "seconds_per_step": 27.3,
+  "elapsed": "15:16:25",
+  "exit": "COMPLETED",
+  "warm_start": "edge-text-causal-s1-step12550",
+  "warm_start_sha256": "56bf78e2f18bb7bae12f6856018ec9adbfe44bce20ccbb00975aaf38e240f900",
+  "lr": 2e-06,
+  "seed": 0,
+  "history_window": 9,
+  "forwards_per_rollout": {
+   "denoise": 40,
+   "clean_commit": 10,
+   "total": 50
+  },
+  "val_loss": {
+   "1000": 0.1672,
+   "1500": 0.167,
+   "1700": 0.1668,
+   "2000": 0.1672
+  }
+ },
+ "seam": {
+  "metric": "chunk 跳变 = 九个交界帧的帧间差之和 ÷ 它们前后各 4 帧帧间差均值之和",
+  "variants": [
+   {
+    "id": "reference",
+    "name": "真实视频",
+    "chunk": 0.987,
+    "ci": [
+     0.938,
+     1.032
+    ]
+   },
+   {
+    "id": "clean",
+    "name": "clean 学生（必须串行）",
+    "chunk": 1.017,
+    "ci": [
+     0.989,
+     1.049
+    ]
+   },
+   {
+    "id": "wave1000",
+    "name": "流水线读法 · 1000 步",
+    "chunk": 0.995,
+    "ci": [
+     0.965,
+     1.026
+    ]
+   },
+   {
+    "id": "wave1500",
+    "name": "流水线读法 · 1500 步",
+    "chunk": 1.011,
+    "ci": [
+     0.976,
+     1.046
+    ]
+   },
+   {
+    "id": "wave2000",
+    "name": "流水线读法 · 2000 步",
+    "chunk": 1.014,
+    "ci": [
+     0.982,
+     1.048
+    ]
+   }
+  ],
+  "vs_clean": {
+   "wave1000": {
+    "chunk": -0.022,
+    "ci": [
+     -0.047,
+     0.006
+    ]
+   },
+   "wave1500": {
+    "chunk": -0.006,
+    "ci": [
+     -0.038,
+     0.031
+    ]
+   },
+   "wave2000": {
+    "chunk": -0.003,
+    "ci": [
+     -0.029,
+     0.03
+    ]
+   }
+  },
+  "between": {
+   "1500-1000": {
+    "chunk": 0.015,
+    "ci": [
+     -0.002,
+     0.033
+    ]
+   },
+   "2000-1500": {
+    "chunk": 0.004,
+    "ci": [
+     -0.017,
+     0.022
+    ]
+   }
+  }
+ },
+ "quality": {
+  "absolute": [
+   {
+    "id": "clean",
+    "lpips": 0.3746,
+    "psnr": 17.4154,
+    "ssim": 0.5777
+   },
+   {
+    "id": "wave1000",
+    "lpips": 0.3626,
+    "psnr": 16.9189,
+    "ssim": 0.5501
+   },
+   {
+    "id": "wave1500",
+    "lpips": 0.3766,
+    "psnr": 16.7789,
+    "ssim": 0.5472
+   },
+   {
+    "id": "wave2000",
+    "lpips": 0.3915,
+    "psnr": 16.3174,
+    "ssim": 0.5374
+   }
+  ],
+  "vs_clean": {
+   "wave1000": {
+    "lpips": [
+     -0.012,
+     -0.0203,
+     -0.0039
+    ],
+    "psnr": [
+     -0.4965,
+     -0.7111,
+     -0.2751
+    ],
+    "ssim": [
+     -0.0276,
+     -0.0342,
+     -0.0209
+    ]
+   },
+   "wave1500": {
+    "lpips": [
+     0.002,
+     -0.0055,
+     0.0095
+    ],
+    "psnr": [
+     -0.6365,
+     -0.8433,
+     -0.4306
+    ],
+    "ssim": [
+     -0.0305,
+     -0.0362,
+     -0.0252
+    ]
+   },
+   "wave2000": {
+    "lpips": [
+     0.0169,
+     0.0078,
+     0.0258
+    ],
+    "psnr": [
+     -1.098,
+     -1.3691,
+     -0.8423
+    ],
+    "ssim": [
+     -0.0403,
+     -0.0476,
+     -0.0338
+    ]
+   }
+  },
+  "between": {
+   "1500-1000": {
+    "lpips": [
+     0.014,
+     0.0092,
+     0.0189
+    ],
+    "psnr": [
+     -0.14,
+     -0.2515,
+     -0.0274
+    ]
+   },
+   "2000-1500": {
+    "lpips": [
+     0.0149,
+     0.0096,
+     0.0199
+    ],
+    "psnr": [
+     -0.4615,
+     -0.6327,
+     -0.3063
+    ]
+   }
+  }
+ },
+ "sharpness": {
+  "note": "无参照高频能量，用来区分「画面退化」与「只是偏离真实未来」。36 个会话按会话配对，4000 次自助，rng 0。",
+  "sobel": {
+   "wave1000": 5.8319,
+   "wave2000": 5.5512,
+   "reference": 6.27,
+   "diff": [
+    -0.2808,
+    -0.3539,
+    -0.2097
+   ]
+  },
+  "laplacian": {
+   "wave1000": 230.7,
+   "wave2000": 212.5,
+   "reference": 300.6,
+   "diff": [
+    -18.2,
+    -22.8,
+    -13.7
+   ]
+  },
+  "clips_where_2000_softer": "72 条里 65 条",
+  "clips_where_2000_sharper": "72 条里 7 条",
+  "median_pct": -4.9,
+  "per_block_pct": [
+   -1.9,
+   -3.3,
+   -3.5,
+   -4.1,
+   -3.9,
+   -4.8,
+   -5.3,
+   -6.7,
+   -7.8,
+   -8.3
+  ]
+ },
+ "r2": {
+  "training": {
+   "job": 150470,
+   "node": "bolei-gpu08",
+   "hardware": "4 × NVIDIA L40S 48 GB",
+   "window": "2026-11-29 17:46 → 11-30 05:06",
+   "elapsed": "11:20:14",
+   "seconds_per_step": 20.3,
+   "steps": 2000,
+   "ckpt_every": 500,
+   "peak_mem_gb": 19.7,
+   "kv_source": {
+    "nearest": "fresh",
+    "older": "noisy"
+   },
+   "forwards_per_rollout": {
+    "denoise": 40,
+    "clean_commit": 1,
+    "total": 41
+   },
+   "val_loss": 0.1049,
+   "val_boundary_mse": 0.1377,
+   "r3_val_loss": 0.1672,
+   "r3_val_boundary_mse": 0.1548
+  },
+  "evaluation": {
+   "job_2000": 150574,
+   "job_1000": 150579,
+   "device": "NVIDIA L40S",
+   "sessions": 36,
+   "clips_per_arm": 72,
+   "pairing": "72 条片段两边的 initial_noise_sha256 与 reference_rgb_sha256 全部一致"
+  },
+  "paired": {
+   "2000": {
+    "seam": {
+     "r2": 0.997,
+     "r3": 1.009,
+     "diff": [
+      -0.012,
+      -0.035,
+      0.01
+     ],
+     "sig": false
+    },
+    "pulse": {
+     "r2": 1.309,
+     "r3": 1.324,
+     "diff": [
+      -0.014,
+      -0.046,
+      0.018
+     ],
+     "sig": false
+    },
+    "lpips": {
+     "r2": 0.3699,
+     "r3": 0.3921,
+     "diff": [
+      -0.0223,
+      -0.0294,
+      -0.015
+     ],
+     "sig": true
+    },
+    "lpips_last3": {
+     "r2": 0.462,
+     "r3": 0.486,
+     "diff": [
+      -0.024,
+      -0.0335,
+      -0.014
+     ],
+     "sig": true
+    },
+    "psnr": {
+     "r2": 16.929,
+     "r3": 16.293,
+     "diff": [
+      0.636,
+      0.441,
+      0.866
+     ],
+     "sig": true
+    },
+    "ssim": {
+     "r2": 0.552,
+     "r3": 0.5369,
+     "diff": [
+      0.015,
+      0.0082,
+      0.0224
+     ],
+     "sig": true
+    }
+   },
+   "1000": {
+    "seam": {
+     "r2": 1.009,
+     "r3": 0.992,
+     "diff": [
+      0.0169,
+      0.0014,
+      0.033
+     ],
+     "sig": true
+    },
+    "pulse": {
+     "r2": 1.326,
+     "r3": 1.301,
+     "diff": [
+      0.0249,
+      -0.0042,
+      0.0562
+     ],
+     "sig": false
+    },
+    "lpips": {
+     "r2": 0.3623,
+     "r3": 0.3628,
+     "diff": [
+      -0.0004,
+      -0.0057,
+      0.0047
+     ],
+     "sig": false
+    },
+    "lpips_last3": {
+     "r2": 0.4574,
+     "r3": 0.4523,
+     "diff": [
+      0.0051,
+      -0.0029,
+      0.0135
+     ],
+     "sig": false
+    },
+    "psnr": {
+     "r2": 17.102,
+     "r3": 16.928,
+     "diff": [
+      0.174,
+      0.054,
+      0.301
+     ],
+     "sig": true
+    },
+    "ssim": {
+     "r2": 0.5587,
+     "r3": 0.5501,
+     "diff": [
+      0.0086,
+      0.0025,
+      0.0151
+     ],
+     "sig": true
+    }
+   }
+  },
+  "operating_points": [
+   {
+    "name": "R2 · 1000 步",
+    "devices": 4,
+    "seam": 1.009,
+    "lpips": 0.3623,
+    "psnr": 17.102,
+    "ssim": 0.5587
+   },
+   {
+    "name": "R2 · 2000 步",
+    "devices": 4,
+    "seam": 0.997,
+    "lpips": 0.3699,
+    "psnr": 16.929,
+    "ssim": 0.552
+   },
+   {
+    "name": "R3 · 1000 步",
+    "devices": 5,
+    "seam": 0.992,
+    "lpips": 0.3628,
+    "psnr": 16.928,
+    "ssim": 0.5501
+   },
+   {
+    "name": "R3 · 2000 步",
+    "devices": 5,
+    "seam": 1.009,
+    "lpips": 0.3921,
+    "psnr": 16.293,
+    "ssim": 0.5369
+   }
+  ],
+  "continuation": {
+   "job": 150591,
+   "node": "bolei-gpu02",
+   "from_step": 2000,
+   "to_step": 4000,
+   "started": "2026-11-30 12:47 PST"
+  }
+ },
+ "four_way": {
+  "sessions": 24,
+  "clips_per_arm": 48,
+  "note": "clean 单行那一行来自更早的 A6000 评测（outputs/edge-kv-window-20261122），只有 extension 这 24 个会话有。48 条片段的 initial_noise_sha256 与 reference_rgb_sha256 与 r2_2000 逐条一致，所以四路是严格配对的，可以直接做配对自助。",
+  "arms": [
+   {
+    "id": "gt",
+    "name": "真实视频",
+    "detail": "参照",
+    "chunk": 0.9984,
+    "ci": [
+     0.9351,
+     1.0573
+    ],
+    "pulse": 0.9841,
+    "calls": null,
+    "devices": null
+   },
+   {
+    "id": "cl",
+    "name": "clean 单行",
+    "detail": "必须串行",
+    "chunk": 1.0131,
+    "ci": [
+     0.9846,
+     1.0439
+    ],
+    "pulse": 1.3709,
+    "calls": 51,
+    "devices": 1
+   },
+   {
+    "id": "r3",
+    "name": "clean 跨 chunk（R3）",
+    "detail": "可流水线",
+    "chunk": 1.0145,
+    "ci": [
+     0.9813,
+     1.0519
+    ],
+    "pulse": 1.3344,
+    "calls": 50,
+    "devices": 5
+   },
+   {
+    "id": "r2",
+    "name": "noisy 跨 chunk（R2）",
+    "detail": "可流水线",
+    "chunk": 1.0007,
+    "ci": [
+     0.9697,
+     1.0358
+    ],
+    "pulse": 1.3289,
+    "calls": 41,
+    "devices": 4
+   }
+  ],
+  "vs_clean": {
+   "r3": [
+    0.0014,
+    -0.0266,
+    0.0366
+   ],
+   "r2": [
+    -0.0124,
+    -0.0433,
+    0.0302
+   ],
+   "gt": [
+    -0.0147,
+    -0.0765,
+    0.0413
+   ]
+  },
+  "r2_minus_r3": [
+   -0.0138,
+   -0.0396,
+   0.0103
+  ],
+  "scenes": [
+   {
+    "clip": "0130/seed-2070",
+    "note": "R2 接缝明显更好",
+    "diff": -0.1708
+   },
+   {
+    "clip": "0043/seed-2069",
+    "note": "接缝差值接近中位",
+    "diff": -0.0022
+   },
+   {
+    "clip": "0072/seed-2184",
+    "note": "R2 接缝明显更差",
+    "diff": 0.1445
+   }
+  ],
+  "diff_spread": {
+   "min": -0.3897,
+   "max": 0.1552,
+   "median": -0.0037,
+   "r2_better": 26,
+   "total": 48
+  }
+ },
+ "fps": {
+  "measured": {
+   "device": "NVIDIA L40S",
+   "basis": "作业 150574 的 72 条片段均值；单进程、单卡，41（或 50）次前向顺序执行",
+   "rows": [
+    {
+     "id": "r2",
+     "name": "noisy 跨 chunk（R2）",
+     "rollout_s": 2.571,
+     "combined_s": 3.312,
+     "per_forward_ms": 62.7,
+     "calls": 41,
+     "rollout_fps": 47.1,
+     "combined_fps": 36.5,
+     "mem_gib": 11.06
+    },
+    {
+     "id": "r3",
+     "name": "clean 跨 chunk（R3）",
+     "rollout_s": 3.109,
+     "combined_s": 3.853,
+     "per_forward_ms": 62.2,
+     "calls": 50,
+     "rollout_fps": 38.9,
+     "combined_fps": 31.4,
+     "mem_gib": 12.2
+    }
+   ],
+   "paired_rollout_diff": [
+    0.538,
+    0.529,
+    0.546
+   ],
+   "serial_check": "用 R2 的每次前向 62.7 ms 乘 R3 的 50 次 = 3.136 s，实测 3.109 s，差 0.9%。耗时几乎正比于前向次数，这正是顺序执行的签名。"
+  },
+  "clean_student": {
+   "device": "NVIDIA RTX A6000",
+   "basis": "更早一轮评测的 48 条片段均值（outputs/edge-kv-window-20261122）",
+   "rollout_s": 5.999,
+   "combined_s": 7.285,
+   "calls": 51,
+   "per_forward_ms": 117.6,
+   "rollout_fps": 20.2,
+   "combined_fps": 16.6,
+   "mem_gib": 7.74
+  },
+  "projected": {
+   "ticks": 14,
+   "basis": "拍数 × 每次前向耗时。纯算术，没有任何一个数是实测的。",
+   "rows": [
+    {
+     "id": "r2",
+     "name": "noisy 跨 chunk（R2）",
+     "devices": 4,
+     "tick_s": 0.878,
+     "fps": 137.8,
+     "tick_s_xchg": 1.066,
+     "fps_xchg": 113.6
+    },
+    {
+     "id": "r3",
+     "name": "clean 跨 chunk（R3）",
+     "devices": 5,
+     "tick_s": 0.871,
+     "fps": 139.0,
+     "tick_s_xchg": 1.058,
+     "fps_xchg": 114.4
+    }
+   ],
+   "exchange_ms": 13.4,
+   "fifth_device_load": "每次干净重编码 62.2 ms，一拍是 62.2–75.6 ms，第 5 个设备占用 82–100%"
+  },
+  "normalized": [
+   {
+    "name": "clean 单行",
+    "calls": 51,
+    "pipelineable": false,
+    "single_fps": 38.0,
+    "pipeline_fps": 38.0,
+    "devices": 1
+   },
+   {
+    "name": "clean 跨 chunk（R3）",
+    "calls": 50,
+    "pipelineable": true,
+    "single_fps": 38.7,
+    "pipeline_fps": 138.3,
+    "devices": 5
+   },
+   {
+    "name": "noisy 跨 chunk（R2）",
+    "calls": 41,
+    "pipelineable": true,
+    "single_fps": 47.2,
+    "pipeline_fps": 138.3,
+    "devices": 4
+   }
+  ]
+ }
 }
