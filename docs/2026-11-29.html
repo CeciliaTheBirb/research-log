@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>cecilia-research-log · 2026.11.29 · 按部署读法重训</title>
+<meta name="description" content="Cecilia 的研究日志：把训练时读历史 KV 的方式改成与部署一致，重训 2000 步后分块接缝降到与串行 clean 学生持平；代价是画质，1000 步是更好的取舍点。">
+<meta name="theme-color" content="#ffffff"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css?v=20261027"><script defer src="app.js?v=20261027"></script></head>
+<body class="research-log"><a class="skip" href="#log-2026-11-29">跳到日志正文</a>
+<aside class="date-sidebar" id="research-sidebar"><a href="index.html" class="workspace-name"><span class="workspace-icon">C</span><strong>cecilia-research-log</strong><span class="chevron" aria-hidden="true">⌄</span></a><div class="workspace-caption">Research workspace</div><a class="sidebar-home" href="index.html"><span aria-hidden="true">⌂</span>研究日志</a><div class="sidebar-label">2026</div><nav aria-label="按日期浏览"><a class="date-link active" href="2026-11-29.html" aria-current="page"><span aria-hidden="true">▤</span><span>11.29 · 按部署读法重训</span></a><a class="date-link" href="2026-10-29.html"><span aria-hidden="true">▤</span><span>10.29 · Edge × Nano 推理</span></a><a class="date-link" href="2026-10-27.html"><span aria-hidden="true">▤</span><span>10.27 · Noisy KV + GAN</span></a><a class="date-link" href="index.html"><span aria-hidden="true">▤</span><span>10.25 · Stage 3 蒸馏</span></a></nav><nav class="entry-nav" aria-label="本页目录"><a href="#model-design">模型设计与训练细节</a><a href="#results">定性与定量结果</a><a href="#quality-results">质量指标</a><a href="#sharpness">是真的更糊吗</a><a href="#findings">Findings</a></nav><div class="sidebar-bottom"><a href="https://github.com/CeciliaTheBirb/research-log" target="_blank" rel="noopener">GitHub repository ↗</a><span>cecilia · research notes</span></div></aside><div class="page-workspace"><header class="log-masthead"><div class="breadcrumb"><button class="sidebar-toggle" aria-label="切换侧栏" aria-controls="research-sidebar" aria-expanded="true">☰</button><span>Research Notes</span><span class="breadcrumb-slash">/</span><span>2026</span><span class="breadcrumb-slash">/</span><span>11.29</span></div><a href="https://github.com/CeciliaTheBirb/research-log" target="_blank" rel="noopener">在 GitHub 查看 ↗</a></header><main class="log-content" id="log-2026-11-29"><header class="entry-header"><div class="page-icon" aria-hidden="true">▤</div><div class="entry-date">2026 年 11 月 29 日</div><h1>按部署读法重训</h1><p class="entry-deck">模型分块生成视频，块与块的交界会有一道接缝。原因之一是训练和部署读历史 KV 的方式不一样：部署时四张卡流水、相邻块错开一步，训练时却不是。把训练改成和部署完全相同的读法重训之后，接缝降到与必须串行的 clean 学生持平。</p><div class="entry-tags"><span>Cosmos3-Edge</span><span>4 × RTX A6000</span><span>2000 步</span><span>36 条留出 session × 2 seed</span></div></header><section id="model-design" class="log-section"><div class="section-head"><div><h2>模型设计与训练细节</h2></div></div><p class="section-intro">一条 121 帧的视频由 1 个锚点帧加 10 个块拼成，每个块经过 4 步去噪。块 n 生成时要读前面若干块的 KV——<b>读到哪个版本</b>，取决于部署时的流水线此刻算到了哪里。这一页做的事，就是把训练时的读法改成和部署完全一致。</p><!-- Hand-authored inline SVG diagrams for the 2026-11-29 entry. No external assets, no JS.
+     Palette follows the site: clean #759481, noisy #ad9580, accent #2f6b86, text #37352f, muted #787774. -->
+
+<div class="kv-terms">
+<div class="common-settings"><dl>
+<div><dt>块（chunk）</dt><dd>12 个视频帧。一条 121 帧的视频 = 1 个锚点帧 + <strong>10 个块</strong>。块与块的交界就是接缝所在。</dd></div>
+<div><dt>步（step）</dt><dd>一个块要经过 <strong>4 步</strong>去噪才算生成完。一步 = 一次模型前向，部署时由一张固定的卡负责。</dd></div>
+</dl></div>
+</div>
+
+<div class="kv-figure" style="margin-top:30px">
+<svg viewBox="0 0 960 480" style="width:100%;height:auto;display:block" role="img" aria-label="正在算 chunk 5 的第 2 步，图中涂色的格子就是它读到的历史版本">
+<g font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" fill="#37352f">
+<text x="0" y="18" font-size="13.5" font-weight="600">正在算 chunk 5 的第 2 步时，它读到历史的哪些版本</text>
+<text x="0" y="37" font-size="10.5" fill="#787774">涂色的格子就是它读到的；灰格子存在但不给读。方块里的条 = 还剩多少噪声（σ）。</text>
+<text x="0" y="64" font-size="12.5" font-weight="600">不做干净重编码 · 四张卡</text>
+<text x="0" y="81" font-size="10" fill="#787774">每条片段 41 次前向</text>
+<text x="98.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第1步</text>
+<text x="98.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 0</text>
+<text x="170.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第2步</text>
+<text x="170.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 1</text>
+<text x="242.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第3步</text>
+<text x="242.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 2</text>
+<text x="314.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第4步</text>
+<text x="314.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 3</text>
+<text x="0" y="151" font-size="10.5" fill="#787774">chunk 1</text>
+<rect x="76" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="124" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="314.0" y="143" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="299.0" y="149" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="299.0" y="149" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="314.0" y="164" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<text x="0" y="217" font-size="10.5" fill="#787774">chunk 2</text>
+<rect x="76" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="190" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="314.0" y="209" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="299.0" y="215" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="299.0" y="215" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="314.0" y="230" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<text x="0" y="283" font-size="10.5" fill="#787774">chunk 3</text>
+<rect x="76" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="256" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="314.0" y="275" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="299.0" y="281" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="299.0" y="281" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="314.0" y="296" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<text x="0" y="349" font-size="10.5" fill="#787774">chunk 4</text>
+<rect x="76" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="322" width="44" height="44" rx="4" fill="#e4d3bf" stroke="#c3ab8e" stroke-width="1.4"/>
+<text x="242.0" y="341" font-size="11.5" text-anchor="middle" fill="#37352f">S3</text>
+<rect x="227.0" y="347" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="227.0" y="347" width="25.0" height="6" rx="3" fill="#8d7a63"/>
+<text x="242.0" y="362" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.8333</text>
+<rect x="292" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="314.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<text x="0" y="415" font-size="10.5" fill="#37352f">chunk 5</text>
+<rect x="76" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="145" y="385" width="50" height="50" rx="6" fill="none" stroke="#2f6b86" stroke-width="2.4"/>
+<rect x="148" y="388" width="44" height="44" rx="4" fill="#ffffff" stroke="#2f6b86"/>
+<text x="170.0" y="408" font-size="11.5" text-anchor="middle" fill="#2f6b86" font-weight="600">S2</text>
+<text x="170.0" y="422" font-size="8" text-anchor="middle" fill="#2f6b86">正在算</text>
+<rect x="220" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="314.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<path d="M170.0 388 Q242.0 278.0 314.0 168" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="314.0" cy="168" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M170.0 388 Q242.0 311.0 314.0 234" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="314.0" cy="234" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M170.0 388 Q242.0 344.0 314.0 300" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="314.0" cy="300" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M170.0 388 Q206.0 377.0 242.0 366" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="242.0" cy="366" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<text x="490" y="64" font-size="12.5" font-weight="600">做干净重编码 · 五个设备</text>
+<text x="490" y="81" font-size="10" fill="#787774">每条片段 50 次前向</text>
+<text x="588.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第1步</text>
+<text x="588.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 0</text>
+<text x="660.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第2步</text>
+<text x="660.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 1</text>
+<text x="732.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第3步</text>
+<text x="732.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 2</text>
+<text x="804.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第4步</text>
+<text x="804.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 3</text>
+<text x="876.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">重编码</text>
+<text x="876.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#3b5a48">GPU 4</text>
+<text x="490" y="151" font-size="10.5" fill="#787774">chunk 1</text>
+<rect x="566" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="124" width="44" height="44" rx="4" fill="#d8e6dc" stroke="#759481" stroke-width="1.4"/>
+<text x="876.0" y="143" font-size="11.5" text-anchor="middle" fill="#37352f">C</text>
+<rect x="861.0" y="149" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<text x="876.0" y="164" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0</text>
+<text x="490" y="217" font-size="10.5" fill="#787774">chunk 2</text>
+<rect x="566" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="190" width="44" height="44" rx="4" fill="#d8e6dc" stroke="#759481" stroke-width="1.4"/>
+<text x="876.0" y="209" font-size="11.5" text-anchor="middle" fill="#37352f">C</text>
+<rect x="861.0" y="215" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<text x="876.0" y="230" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0</text>
+<text x="490" y="283" font-size="10.5" fill="#787774">chunk 3</text>
+<rect x="566" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="256" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="804.0" y="275" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="789.0" y="281" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="789.0" y="281" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="804.0" y="296" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<rect x="854" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="876.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">C</text>
+<text x="490" y="349" font-size="10.5" fill="#787774">chunk 4</text>
+<rect x="566" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="322" width="44" height="44" rx="4" fill="#e4d3bf" stroke="#c3ab8e" stroke-width="1.4"/>
+<text x="732.0" y="341" font-size="11.5" text-anchor="middle" fill="#37352f">S3</text>
+<rect x="717.0" y="347" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="717.0" y="347" width="25.0" height="6" rx="3" fill="#8d7a63"/>
+<text x="732.0" y="362" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.8333</text>
+<rect x="782" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="876.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">C</text>
+<text x="490" y="415" font-size="10.5" fill="#37352f">chunk 5</text>
+<rect x="566" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="635" y="385" width="50" height="50" rx="6" fill="none" stroke="#2f6b86" stroke-width="2.4"/>
+<rect x="638" y="388" width="44" height="44" rx="4" fill="#ffffff" stroke="#2f6b86"/>
+<text x="660.0" y="408" font-size="11.5" text-anchor="middle" fill="#2f6b86" font-weight="600">S2</text>
+<text x="660.0" y="422" font-size="8" text-anchor="middle" fill="#2f6b86">正在算</text>
+<rect x="710" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="876.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">C</text>
+<path d="M660.0 388 Q768.0 278.0 876.0 168" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="876.0" cy="168" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M660.0 388 Q768.0 311.0 876.0 234" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="876.0" cy="234" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M660.0 388 Q732.0 344.0 804.0 300" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="804.0" cy="300" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M660.0 388 Q696.0 377.0 732.0 366" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="732.0" cy="366" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<line x1="462" y1="58" x2="462" y2="452" stroke="#ededea"/>
+</g></svg>
+<p class="caption-note" style="margin-top:10px">越靠近的块越脏：紧邻的 chunk 4 只能给到 S3，因为此刻它自己才算到第 3 步。<strong>第 5 个设备买到的是让更老的块变干净</strong> —— 右图里 chunk 2 和 chunk 1 拿到 C，左图里它们永远停在 S4。训练时把这套限制原样加上，模型学到的就是「近的毛、远的净」，和它上线后遇到的情况一致。</p>
+</div>
+
+<div class="kv-figure" style="margin-top:38px">
+<svg viewBox="0 0 960 220" role="img" aria-labelledby="figD-t figD-d" style="width:100%;height:auto;display:block">
+<title id="figD-t">接缝在哪，以及怎么量</title>
+<desc id="figD-d">121 帧由锚点和十个块拼成，块与块交界处的帧间差会出现尖峰。</desc>
+<g font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" fill="#37352f">
+  <text x="0" y="16" font-size="13" font-weight="600">接缝在哪 · 以及怎么量</text>
+  <text x="0" y="36" font-size="11" fill="#787774">交界处如果画面不连续，相邻帧之差就会冒出一个尖。</text>
+
+  <rect x="0" y="58" width="22" height="26" rx="2" fill="#eeedea" stroke="#d8d7d2"/>
+  <text x="11" y="76" font-size="9" fill="#787774" text-anchor="middle">锚</text>
+  <g fill="#f4f3f0" stroke="#dcdbd6">
+    <rect x="26" y="58" width="89" height="26" rx="2"/><rect x="119" y="58" width="89" height="26" rx="2"/><rect x="212" y="58" width="89" height="26" rx="2"/>
+    <rect x="305" y="58" width="89" height="26" rx="2"/><rect x="398" y="58" width="89" height="26" rx="2"/><rect x="491" y="58" width="89" height="26" rx="2"/>
+    <rect x="584" y="58" width="89" height="26" rx="2"/><rect x="677" y="58" width="89" height="26" rx="2"/><rect x="770" y="58" width="89" height="26" rx="2"/>
+    <rect x="863" y="58" width="89" height="26" rx="2"/>
+  </g>
+  <g font-size="10" fill="#9b9a92" text-anchor="middle">
+    <text x="70" y="76">块1</text><text x="163" y="76">2</text><text x="256" y="76">3</text><text x="349" y="76">4</text><text x="442" y="76">5</text>
+    <text x="535" y="76">6</text><text x="628" y="76">7</text><text x="721" y="76">8</text><text x="814" y="76">9</text><text x="907" y="76">10</text>
+  </g>
+
+  <g stroke="#c2553f" stroke-width="1.5">
+    <line x1="117" y1="54" x2="117" y2="150"/><line x1="210" y1="54" x2="210" y2="150"/><line x1="303" y1="54" x2="303" y2="150"/>
+    <line x1="396" y1="54" x2="396" y2="150"/><line x1="489" y1="54" x2="489" y2="150"/><line x1="582" y1="54" x2="582" y2="150"/>
+    <line x1="675" y1="54" x2="675" y2="150"/><line x1="768" y1="54" x2="768" y2="150"/><line x1="861" y1="54" x2="861" y2="150"/>
+  </g>
+
+  <path d="M26 138 L70 136 L100 137 L117 108 L134 136 L163 135 L193 136 L210 110 L227 135 L256 136 L286 135 L303 106 L320 136
+           L349 135 L379 136 L396 109 L413 135 L442 136 L472 135 L489 107 L506 136 L535 135 L565 136 L582 110 L599 135
+           L628 136 L658 135 L675 108 L692 136 L721 135 L751 136 L768 109 L785 135 L814 136 L844 135 L861 107 L878 136 L907 135 L952 136"
+        fill="none" stroke="#2f6b86" stroke-width="1.6"/>
+  <text x="0" y="128" font-size="10" fill="#787774">相邻帧之差</text>
+  <line x1="0" y1="150" x2="952" y2="150" stroke="#e9e9e7"/>
+  <text x="117" y="166" font-size="9" fill="#c2553f" text-anchor="middle">第13帧</text>
+  <text x="210" y="166" font-size="9" fill="#c2553f" text-anchor="middle">25</text>
+  <text x="303" y="166" font-size="9" fill="#c2553f" text-anchor="middle">37</text>
+  <text x="861" y="166" font-size="9" fill="#c2553f" text-anchor="middle">109</text>
+
+  <rect x="0" y="180" width="952" height="34" rx="3" fill="#f7f7f5"/>
+  <text x="14" y="196" font-size="11" fill="#73726a">接缝跳变 = 九个交界帧的差之和 ÷ 它们前后各 4 帧的差的均值之和</text>
+  <text x="14" y="209" font-size="10" fill="#a09f98">= 1.000 表示交界处和普通位置一样平滑；真实视频实测 0.987。这个比值对内容和运动速度不敏感，只看交界处有没有多出来的跳。</text>
+</g>
+</svg>
+</div>
+<h3 class="result-title">训练配方</h3><div class="common-settings"><dl><div><dt>初始化</dt><dd>student 从 <code>edge-text-causal-s1-step12550</code> 开始，sha256 <code>56bf78e2f18bb7ba…</code>；与现部署、以及此前几个对照臂是同一个文件。</dd></div><div><dt>目标</dt><dd>DMD stage2：student、fake(critic)、冻结 real 三组 LoRA，forward 权重 1.0、DMD 权重 2.0，student 与 fake 交替更新。跨块的历史 KV 全程 detach，所以块 n+1 的 loss 不会回传到块 n。</dd></div><div><dt>读法</dt><dd>history_window 9，相邻块错开一步并允许同拍逐层交换，新旧块都尽可能读干净重编码的版本。除这一条外，与现部署那轮逐项相同。</dd></div><div><dt>算力</dt><dd>4 × NVIDIA RTX A6000（单节点），world=4 / dp=1 / <b>sp=4</b>（序列并行）。lr 2e-06，seed 0，2000 步、每 500 步存一次，27.3 s/步，共 15:16:25，作业 150042 正常结束。</dd></div><div><dt>一次 rollout 的代价</dt><dd>去噪 40 次 + 干净重编码 10 次 = <b>50 次</b>模型前向；不做干净重编码则是 41 次。</dd></div></dl></div><div class="timing-box"><span class="small-label">一个必须说清楚的前提</span><h4>这条四卡流水线没有真正搭过。</h4><p>上面的拍数、设备数都是<b>纸面设计</b>。训练和评测都在单进程里按顺序生成十一个块，读法只是一条<b>限制</b>：每一步只准读「如果真在那条流水线上跑、此刻已经算出来的」那个版本的 KV，其余版本虽然在内存里也不给读。所以本页所有结论成立的前提是「单进程模拟复现了流水线每一刻的信息可得性」——这个等价性本身还没有单独验证过。</p><p>训练的四张卡做的是<b>序列并行</b>（把一个样本的序列切成四份），和部署流水线的「每张卡一个去噪步」是两件事，不要混。</p></div></section><section id="results" class="log-section"><div class="section-head"><div><h2>定性与定量结果</h2></div></div><h3 class="result-title">Qualitative / 同步对比视频</h3><div class="viewer-head"><p>左：真实视频　中：现部署　右：波前读法 2000 步</p><a href="assets/kv-seam-20261129/seam-comparison.mp4" download>下载 MP4 ↓</a></div><div class="video-shell"><video controls playsinline preload="metadata" poster="assets/kv-seam-20261129/seam-comparison.jpg" aria-label="真实视频、现部署与重训后的同步对比"><source src="assets/kv-seam-20261129/seam-comparison.mp4" type="video/mp4">请下载 MP4 观看。</video></div><p class="caption-note">三个场景合辑，18.15 秒；121 帧/片段，统一 20 FPS 播放。三条片段按「2000 步相对现部署的接缝改善」取中位附近挑选，不是挑出来的最好案例。视频为压缩观看副本，指标使用未压缩 RGB。</p><h3 class="result-title" id="quality-results">Quantitative / 36 条留出 session</h3><div class="table-wrap"><table class="results-table"><caption>36 条留出 session × 2 seed；接缝括号内为配对自助 95% 区间</caption><thead><tr><th scope="col">变体</th><th scope="col">接缝跳变 ↓</th><th scope="col">LPIPS ↓</th><th scope="col">PSNR ↑ dB</th><th scope="col">SSIM ↑</th></tr></thead><tbody><tr><th scope="row">真实视频</th><td>0.987 <small>[0.938, 1.032]</small></td><td>—</td><td>—</td><td>—</td></tr><tr><th scope="row">clean 学生（串行）</th><td>1.017 <small>[0.989, 1.049]</small></td><td>0.3746</td><td>17.42</td><td>0.5777</td></tr><tr><th scope="row">现部署</th><td>1.074 <small>[1.047, 1.102]</small></td><td>0.3627</td><td>17.14</td><td>0.5610</td></tr><tr><th scope="row">波前读法 · 1000 步</th><td class="best">0.995 <small>[0.965, 1.026]</small></td><td>0.3626</td><td>16.92</td><td>0.5501</td></tr><tr><th scope="row">波前读法 · 1500 步</th><td>1.011 <small>[0.976, 1.046]</small></td><td>0.3766</td><td>16.78</td><td>0.5472</td></tr><tr><th scope="row">波前读法 · 2000 步</th><td>1.014 <small>[0.982, 1.048]</small></td><td>0.3915</td><td>16.32</td><td>0.5374</td></tr></tbody></table></div><p class="caption-note">clean 学生每块去噪完都重写一次干净 KV，必须串行，是接缝的下界参照。真实视频的接缝不是 1.000 而是 0.987，因为这个比值本身有噪声。</p><div class="table-wrap"><table class="results-table"><caption>相对现部署的配对差值；负号表示更好（LPIPS 负、PSNR 正为好）</caption><thead><tr><th scope="col">变体 − 现部署</th><th scope="col">接缝跳变</th><th scope="col">LPIPS</th><th scope="col">PSNR dB</th><th scope="col">SSIM</th></tr></thead><tbody><tr><th scope="row">波前读法 · 1000 步</th><td>-0.079 <small>[-0.101, -0.057]</small></td><td>-0.0001 <small>[-0.0066, 0.0061]</small></td><td>-0.224 <small>[-0.400, -0.030]</small></td><td>-0.0109 <small>[-0.0208, -0.0001]</small></td></tr><tr><th scope="row">波前读法 · 1500 步</th><td>-0.063 <small>[-0.091, -0.035]</small></td><td>0.0138 <small>[0.0058, 0.0215]</small></td><td>-0.363 <small>[-0.571, -0.148]</small></td><td>-0.0138 <small>[-0.0236, -0.0028]</small></td></tr><tr><th scope="row">波前读法 · 2000 步</th><td>-0.060 <small>[-0.085, -0.033]</small></td><td>0.0288 <small>[0.0175, 0.0395]</small></td><td>-0.825 <small>[-1.080, -0.569]</small></td><td>-0.0235 <small>[-0.0356, -0.0113]</small></td></tr></tbody></table></div><p class="caption-note">三个 checkpoint 的接缝彼此分不开（1500−1000 为 +0.015 [−0.002, +0.033]，2000−1500 为 +0.004 [−0.017, +0.022]，都跨 0）；真正把它们分开的是画质。</p><h3 class="result-title" id="sharpness">2000 步是真的更糊，还是只是偏离了真实未来？</h3><p>LPIPS / PSNR / SSIM 都是拿生成视频和<b>真实未来</b>逐帧比。但这是自由生成的世界模型，它并不在重建那段真实视频，所以这三个数里混着两样东西：画面本身的退化，和轨迹偏离真实未来的速度。人眼看单条视频看不见后者。</p><p>用<b>无参照</b>的高频能量把两者分开（判定规则在开算之前写定）：Sobel 梯度能量 1000 步 5.832、2000 步 5.551，差 -0.281 <small>[-0.354, -0.210]</small>；Laplacian 方差差 -18.2 <small>[-22.8, -13.7]</small>。两个区间都不含 0，72 条里 65 条的片段上 2000 步更糊。真实视频的 Sobel 是 6.270，两个模型都明显低于它。</p><p>而且退化<b>随 rollout 单调加重</b>，十个块的区间全部不含 0：</p><div class="table-wrap"><table class="results-table" style="min-width:0;max-width:430px"><caption>2000 步相对 1000 步的 Sobel 能量变化，按块</caption><thead><tr><th scope="col">第几块</th><th scope="col">变化</th></tr></thead><tbody><tr><td>1</td><td>-1.9%</td></tr><tr><td>2</td><td>-3.3%</td></tr><tr><td>3</td><td>-3.5%</td></tr><tr><td>4</td><td>-4.1%</td></tr><tr><td>5</td><td>-3.9%</td></tr><tr><td>6</td><td>-4.8%</td></tr><tr><td>7</td><td>-5.3%</td></tr><tr><td>8</td><td>-6.7%</td></tr><tr><td>9</td><td>-7.8%</td></tr><tr><td>10</td><td>-8.3%</td></tr></tbody></table></div><p class="caption-note">幅度要说清楚：边缘能量只掉约 4.8%，肉眼并不容易看出来。方向上指标是对的，量级上它很小。</p></section><section id="findings" class="log-section findings-section"><div class="section-head"><div><h2>Findings</h2></div></div><ol class="finding-list"><li><h3>把训练读法改成和部署一致，接缝确实降下来了。</h3><p>2000 步相对现部署为 -0.060 [-0.085, -0.033]，区间不含 0；绝对值 1.014，与必须串行的 clean 学生（1.017）持平，差值 −0.003 [−0.029, +0.030] 跨 0。这是本项目第一次在接缝上追平 clean 学生。</p></li><li><h3>这是「重训」的功劳，不是「换读法」本身。</h3><p>把现部署的权重<b>不重训</b>、只换成同一套读法推理，接缝是 1.060；重训之后是 1.014。两者差 −0.045 [−0.085, −0.009]，区间不含 0。所以收益来自训练与部署对齐，而不是读法本身更优。</p></li><li><h3>代价是画质，而且训得越久越差。</h3><p>2000 步相对现部署 LPIPS +0.0288、PSNR −0.825、SSIM −0.0235，三个区间都不含 0。1000 → 1500 → 2000 这条线上，接缝早在 1000 步就不再改善，画质却单调下滑。无参照锐度证实这是真实的画面退化，不只是轨迹偏离，而且后段的块掉得更多。</p></li><li><h3>1000 步是更好的取舍点。</h3><p>接缝 0.995（比 2000 步还低一点），LPIPS <b>完全补平</b>：−0.0001 [−0.0066, +0.0061] 含 0，逐块看十个块也都压在现部署线上。PSNR −0.224、SSIM −0.0109 仍略差，上界分别是 −0.030 和 −0.0001，按事先写定的规则严格判仍然不过，但这是目前最接近的一次。训练时间还减半。</p></li><li><h3>训练 loss 完全看不出这件事。</h3><p>val/loss 在第 1000、1500、2000 步分别是 0.1672、0.167、0.1672，四位小数内是平的，而同期 LPIPS 变化了 +0.029、PSNR 变化了 −0.82。靠训练 loss 选 checkpoint 会直接选错，只有留出集评测能看见。</p></li><li><h3>只有接缝的评测不能用来排 checkpoint。</h3><p>同一批 checkpoint 在另一台机器上只测接缝时，1000 与 2000 的名次是反的——两边都不显著，点估计在噪声里翻了方向。能把它们分开的是画质，而那次评测没有画质指标。今后任何用于选 checkpoint 的评测都必须带 LPIPS / PSNR / SSIM。</p></li></ol><div class="next-note"><span class="small-label">NEXT QUESTIONS</span><p>去掉干净重编码那一步能不能也训得回来——那样部署就只要四张卡，每条片段 41 次前向而不是 50 次；按现有的拆解，干净流是目前最强的单一杠杆，值 0.05–0.08 的接缝，所以这件事并不乐观，但没训过就不算答案。以及：验证「单进程模拟 = 真流水线」这个所有结论都依赖的前提。</p></div></section><footer class="entry-footer"><a href="https://github.com/CeciliaTheBirb/research-log/tree/main/data/2026-11-29/kv-read-rule" target="_blank" rel="noopener">数据与复现记录 ↗</a><span>2026.11.29 · Cecilia</span></footer></main></div></body></html>

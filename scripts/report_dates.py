@@ -3,7 +3,8 @@ import html
 
 
 def with_date_navigation(page, date):
-    entries = [('2026-10-29', '2026-10-29.html', '10.29 · Edge × Nano 推理'),
+    entries = [('2026-11-29', '2026-11-29.html', '11.29 · 按部署读法重训'),
+               ('2026-10-29', '2026-10-29.html', '10.29 · Edge × Nano 推理'),
                ('2026-10-27', '2026-10-27.html', '10.27 · Noisy KV + GAN'),
                ('2026-10-25', 'index.html', '10.25 · Stage 3 蒸馏')]
     dates = ''.join(
@@ -11,7 +12,10 @@ def with_date_navigation(page, date):
         + (' aria-current="page"' if day == date else '')
         + f'><span aria-hidden="true">▤</span><span>{label}</span></a>'
         for day, url, label in entries)
-    sections = ([('results', '同步对比视频'), ('rain-results', '雨后六视图'), ('quality-results', '质量指标'),
+    sections = ([('model-design', '模型设计与训练细节'), ('results', '定性与定量结果'),
+                 ('quality-results', '质量指标'), ('sharpness', '是真的更糊吗'), ('findings', 'Findings')]
+                if date == '2026-11-29' else
+                [('results', '同步对比视频'), ('rain-results', '雨后六视图'), ('quality-results', '质量指标'),
                  ('throughput-results', '推理速度'), ('history-feedback', '历史反馈对照'),
                  ('protocol', '配置与检查'), ('findings', 'Findings'), ('model-routing', '模型切换调研')]
                 if date == '2026-10-29' else
@@ -27,7 +31,7 @@ def with_date_navigation(page, date):
                '<a href="index.html" class="workspace-name"><span class="workspace-icon">C</span><strong>cecilia-research-log</strong><span class="chevron" aria-hidden="true">⌄</span></a>'
                '<div class="workspace-caption">Research workspace</div>'
                '<a class="sidebar-home" href="index.html"><span aria-hidden="true">⌂</span>研究日志</a>'
-               '<div class="sidebar-label">2026 · October</div><nav aria-label="按日期浏览">'
+               '<div class="sidebar-label">2026</div><nav aria-label="按日期浏览">'
                + dates + '</nav><nav class="entry-nav" aria-label="本页目录">' + section_links
                + '</nav><div class="sidebar-bottom"><a href="https://github.com/CeciliaTheBirb/research-log" target="_blank" rel="noopener">GitHub repository ↗</a><span>cecilia · research notes</span></div></aside>')
     start, end = page.index('<aside '), page.index('</aside>') + len('</aside>')

@@ -241,4 +241,10 @@ edge_nano_data = r / 'data/2026-10-29/edge-nano-4444'
 if edge_nano_data.exists():
     from report_edge_nano import build_edge_nano_page
     (r / 'docs/2026-10-29.html').write_text(build_edge_nano_page(page, edge_nano_data))
+kv_seam_data = r / 'data/2026-11-29/kv-read-rule'
+if kv_seam_data.exists():
+    from report_kv_seam import build_kv_seam_page
+    kv_page = build_kv_seam_page(page, kv_seam_data)
+    assert '@@' not in kv_page
+    (r / 'docs/2026-11-29.html').write_text(kv_page)
 print('Built date-indexed research pages')

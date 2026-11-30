@@ -1,0 +1,228 @@
+<!-- Hand-authored inline SVG diagrams for the 2026-11-29 entry. No external assets, no JS.
+     Palette follows the site: clean #759481, noisy #ad9580, accent #2f6b86, text #37352f, muted #787774. -->
+
+<div class="kv-terms">
+<div class="common-settings"><dl>
+<div><dt>块（chunk）</dt><dd>12 个视频帧。一条 121 帧的视频 = 1 个锚点帧 + <strong>10 个块</strong>。块与块的交界就是接缝所在。</dd></div>
+<div><dt>步（step）</dt><dd>一个块要经过 <strong>4 步</strong>去噪才算生成完。一步 = 一次模型前向，部署时由一张固定的卡负责。</dd></div>
+</dl></div>
+</div>
+
+<div class="kv-figure" style="margin-top:30px">
+<svg viewBox="0 0 960 480" style="width:100%;height:auto;display:block" role="img" aria-label="正在算 chunk 5 的第 2 步，图中涂色的格子就是它读到的历史版本">
+<g font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" fill="#37352f">
+<text x="0" y="18" font-size="13.5" font-weight="600">正在算 chunk 5 的第 2 步时，它读到历史的哪些版本</text>
+<text x="0" y="37" font-size="10.5" fill="#787774">涂色的格子就是它读到的；灰格子存在但不给读。方块里的条 = 还剩多少噪声（σ）。</text>
+<text x="0" y="64" font-size="12.5" font-weight="600">不做干净重编码 · 四张卡</text>
+<text x="0" y="81" font-size="10" fill="#787774">每条片段 41 次前向</text>
+<text x="98.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第1步</text>
+<text x="98.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 0</text>
+<text x="170.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第2步</text>
+<text x="170.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 1</text>
+<text x="242.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第3步</text>
+<text x="242.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 2</text>
+<text x="314.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第4步</text>
+<text x="314.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 3</text>
+<text x="0" y="151" font-size="10.5" fill="#787774">chunk 1</text>
+<rect x="76" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="124" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="314.0" y="143" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="299.0" y="149" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="299.0" y="149" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="314.0" y="164" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<text x="0" y="217" font-size="10.5" fill="#787774">chunk 2</text>
+<rect x="76" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="190" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="314.0" y="209" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="299.0" y="215" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="299.0" y="215" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="314.0" y="230" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<text x="0" y="283" font-size="10.5" fill="#787774">chunk 3</text>
+<rect x="76" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="256" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="314.0" y="275" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="299.0" y="281" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="299.0" y="281" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="314.0" y="296" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<text x="0" y="349" font-size="10.5" fill="#787774">chunk 4</text>
+<rect x="76" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="148" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="170.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="220" y="322" width="44" height="44" rx="4" fill="#e4d3bf" stroke="#c3ab8e" stroke-width="1.4"/>
+<text x="242.0" y="341" font-size="11.5" text-anchor="middle" fill="#37352f">S3</text>
+<rect x="227.0" y="347" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="227.0" y="347" width="25.0" height="6" rx="3" fill="#8d7a63"/>
+<text x="242.0" y="362" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.8333</text>
+<rect x="292" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="314.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<text x="0" y="415" font-size="10.5" fill="#37352f">chunk 5</text>
+<rect x="76" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="98.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="145" y="385" width="50" height="50" rx="6" fill="none" stroke="#2f6b86" stroke-width="2.4"/>
+<rect x="148" y="388" width="44" height="44" rx="4" fill="#ffffff" stroke="#2f6b86"/>
+<text x="170.0" y="408" font-size="11.5" text-anchor="middle" fill="#2f6b86" font-weight="600">S2</text>
+<text x="170.0" y="422" font-size="8" text-anchor="middle" fill="#2f6b86">正在算</text>
+<rect x="220" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="242.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="292" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="314.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<path d="M170.0 388 Q242.0 278.0 314.0 168" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="314.0" cy="168" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M170.0 388 Q242.0 311.0 314.0 234" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="314.0" cy="234" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M170.0 388 Q242.0 344.0 314.0 300" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="314.0" cy="300" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M170.0 388 Q206.0 377.0 242.0 366" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="242.0" cy="366" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<text x="490" y="64" font-size="12.5" font-weight="600">做干净重编码 · 五个设备</text>
+<text x="490" y="81" font-size="10" fill="#787774">每条片段 50 次前向</text>
+<text x="588.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第1步</text>
+<text x="588.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 0</text>
+<text x="660.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第2步</text>
+<text x="660.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 1</text>
+<text x="732.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第3步</text>
+<text x="732.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 2</text>
+<text x="804.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">第4步</text>
+<text x="804.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#2f6b86">GPU 3</text>
+<text x="876.0" y="98" font-size="9.5" fill="#787774" text-anchor="middle">重编码</text>
+<text x="876.0" y="110" font-size="9" font-weight="600" text-anchor="middle" fill="#3b5a48">GPU 4</text>
+<text x="490" y="151" font-size="10.5" fill="#787774">chunk 1</text>
+<rect x="566" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="124" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="151" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="124" width="44" height="44" rx="4" fill="#d8e6dc" stroke="#759481" stroke-width="1.4"/>
+<text x="876.0" y="143" font-size="11.5" text-anchor="middle" fill="#37352f">C</text>
+<rect x="861.0" y="149" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<text x="876.0" y="164" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0</text>
+<text x="490" y="217" font-size="10.5" fill="#787774">chunk 2</text>
+<rect x="566" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="190" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="217" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="190" width="44" height="44" rx="4" fill="#d8e6dc" stroke="#759481" stroke-width="1.4"/>
+<text x="876.0" y="209" font-size="11.5" text-anchor="middle" fill="#37352f">C</text>
+<rect x="861.0" y="215" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<text x="876.0" y="230" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0</text>
+<text x="490" y="283" font-size="10.5" fill="#787774">chunk 3</text>
+<rect x="566" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="256" width="44" height="44" rx="4" fill="#efe3d5" stroke="#d3c3ae" stroke-width="1.4"/>
+<text x="804.0" y="275" font-size="11.5" text-anchor="middle" fill="#37352f">S4</text>
+<rect x="789.0" y="281" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="789.0" y="281" width="18.8" height="6" rx="3" fill="#8d7a63"/>
+<text x="804.0" y="296" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.625</text>
+<rect x="854" y="256" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="876.0" y="283" font-size="10.5" text-anchor="middle" fill="#cbc9c3">C</text>
+<text x="490" y="349" font-size="10.5" fill="#787774">chunk 4</text>
+<rect x="566" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="638" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="660.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S2</text>
+<rect x="710" y="322" width="44" height="44" rx="4" fill="#e4d3bf" stroke="#c3ab8e" stroke-width="1.4"/>
+<text x="732.0" y="341" font-size="11.5" text-anchor="middle" fill="#37352f">S3</text>
+<rect x="717.0" y="347" width="30" height="6" rx="3" fill="#ffffff" stroke="#0000001f"/>
+<rect x="717.0" y="347" width="25.0" height="6" rx="3" fill="#8d7a63"/>
+<text x="732.0" y="362" font-size="7.5" text-anchor="middle" fill="#8e8d86">σ=0.8333</text>
+<rect x="782" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="322" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="876.0" y="349" font-size="10.5" text-anchor="middle" fill="#cbc9c3">C</text>
+<text x="490" y="415" font-size="10.5" fill="#37352f">chunk 5</text>
+<rect x="566" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="588.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S1</text>
+<rect x="635" y="385" width="50" height="50" rx="6" fill="none" stroke="#2f6b86" stroke-width="2.4"/>
+<rect x="638" y="388" width="44" height="44" rx="4" fill="#ffffff" stroke="#2f6b86"/>
+<text x="660.0" y="408" font-size="11.5" text-anchor="middle" fill="#2f6b86" font-weight="600">S2</text>
+<text x="660.0" y="422" font-size="8" text-anchor="middle" fill="#2f6b86">正在算</text>
+<rect x="710" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="732.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S3</text>
+<rect x="782" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="804.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">S4</text>
+<rect x="854" y="388" width="44" height="44" rx="4" fill="#f6f5f3" stroke="#eceae6"/>
+<text x="876.0" y="415" font-size="10.5" text-anchor="middle" fill="#cbc9c3">C</text>
+<path d="M660.0 388 Q768.0 278.0 876.0 168" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="876.0" cy="168" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M660.0 388 Q768.0 311.0 876.0 234" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="876.0" cy="234" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M660.0 388 Q732.0 344.0 804.0 300" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="804.0" cy="300" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<path d="M660.0 388 Q696.0 377.0 732.0 366" fill="none" stroke="#2f6b86" stroke-width="1.1" opacity="0.5"/>
+<circle cx="732.0" cy="366" r="2.6" fill="#2f6b86" opacity="0.65"/>
+<line x1="462" y1="58" x2="462" y2="452" stroke="#ededea"/>
+</g></svg>
+<p class="caption-note" style="margin-top:10px">越靠近的块越脏：紧邻的 chunk 4 只能给到 S3，因为此刻它自己才算到第 3 步。<strong>第 5 个设备买到的是让更老的块变干净</strong> —— 右图里 chunk 2 和 chunk 1 拿到 C，左图里它们永远停在 S4。训练时把这套限制原样加上，模型学到的就是「近的毛、远的净」，和它上线后遇到的情况一致。</p>
+</div>
+
+<div class="kv-figure" style="margin-top:38px">
+<svg viewBox="0 0 960 220" role="img" aria-labelledby="figD-t figD-d" style="width:100%;height:auto;display:block">
+<title id="figD-t">接缝在哪，以及怎么量</title>
+<desc id="figD-d">121 帧由锚点和十个块拼成，块与块交界处的帧间差会出现尖峰。</desc>
+<g font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" fill="#37352f">
+  <text x="0" y="16" font-size="13" font-weight="600">接缝在哪 · 以及怎么量</text>
+  <text x="0" y="36" font-size="11" fill="#787774">交界处如果画面不连续，相邻帧之差就会冒出一个尖。</text>
+
+  <rect x="0" y="58" width="22" height="26" rx="2" fill="#eeedea" stroke="#d8d7d2"/>
+  <text x="11" y="76" font-size="9" fill="#787774" text-anchor="middle">锚</text>
+  <g fill="#f4f3f0" stroke="#dcdbd6">
+    <rect x="26" y="58" width="89" height="26" rx="2"/><rect x="119" y="58" width="89" height="26" rx="2"/><rect x="212" y="58" width="89" height="26" rx="2"/>
+    <rect x="305" y="58" width="89" height="26" rx="2"/><rect x="398" y="58" width="89" height="26" rx="2"/><rect x="491" y="58" width="89" height="26" rx="2"/>
+    <rect x="584" y="58" width="89" height="26" rx="2"/><rect x="677" y="58" width="89" height="26" rx="2"/><rect x="770" y="58" width="89" height="26" rx="2"/>
+    <rect x="863" y="58" width="89" height="26" rx="2"/>
+  </g>
+  <g font-size="10" fill="#9b9a92" text-anchor="middle">
+    <text x="70" y="76">块1</text><text x="163" y="76">2</text><text x="256" y="76">3</text><text x="349" y="76">4</text><text x="442" y="76">5</text>
+    <text x="535" y="76">6</text><text x="628" y="76">7</text><text x="721" y="76">8</text><text x="814" y="76">9</text><text x="907" y="76">10</text>
+  </g>
+
+  <g stroke="#c2553f" stroke-width="1.5">
+    <line x1="117" y1="54" x2="117" y2="150"/><line x1="210" y1="54" x2="210" y2="150"/><line x1="303" y1="54" x2="303" y2="150"/>
+    <line x1="396" y1="54" x2="396" y2="150"/><line x1="489" y1="54" x2="489" y2="150"/><line x1="582" y1="54" x2="582" y2="150"/>
+    <line x1="675" y1="54" x2="675" y2="150"/><line x1="768" y1="54" x2="768" y2="150"/><line x1="861" y1="54" x2="861" y2="150"/>
+  </g>
+
+  <path d="M26 138 L70 136 L100 137 L117 108 L134 136 L163 135 L193 136 L210 110 L227 135 L256 136 L286 135 L303 106 L320 136
+           L349 135 L379 136 L396 109 L413 135 L442 136 L472 135 L489 107 L506 136 L535 135 L565 136 L582 110 L599 135
+           L628 136 L658 135 L675 108 L692 136 L721 135 L751 136 L768 109 L785 135 L814 136 L844 135 L861 107 L878 136 L907 135 L952 136"
+        fill="none" stroke="#2f6b86" stroke-width="1.6"/>
+  <text x="0" y="128" font-size="10" fill="#787774">相邻帧之差</text>
+  <line x1="0" y1="150" x2="952" y2="150" stroke="#e9e9e7"/>
+  <text x="117" y="166" font-size="9" fill="#c2553f" text-anchor="middle">第13帧</text>
+  <text x="210" y="166" font-size="9" fill="#c2553f" text-anchor="middle">25</text>
+  <text x="303" y="166" font-size="9" fill="#c2553f" text-anchor="middle">37</text>
+  <text x="861" y="166" font-size="9" fill="#c2553f" text-anchor="middle">109</text>
+
+  <rect x="0" y="180" width="952" height="34" rx="3" fill="#f7f7f5"/>
+  <text x="14" y="196" font-size="11" fill="#73726a">接缝跳变 = 九个交界帧的差之和 ÷ 它们前后各 4 帧的差的均值之和</text>
+  <text x="14" y="209" font-size="10" fill="#a09f98">= 1.000 表示交界处和普通位置一样平滑；真实视频实测 0.987。这个比值对内容和运动速度不敏感，只看交界处有没有多出来的跳。</text>
+</g>
+</svg>
+</div>

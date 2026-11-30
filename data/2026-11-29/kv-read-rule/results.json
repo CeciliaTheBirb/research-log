@@ -1,0 +1,72 @@
+{
+  "entry": "2026-11-29",
+  "title": "按部署读法重训，消除分块接缝",
+  "evaluation": {
+    "job": 150191,
+    "hardware": "1 × NVIDIA RTX A6000",
+    "elapsed": "00:46:38",
+    "sessions": {"pilot": 12, "extension": 24, "all": 36},
+    "seeds_per_session": 2,
+    "clips_per_variant": 72,
+    "bootstrap": {"method": "paired session bootstrap", "resamples": 4000, "rng": 0},
+    "reproducibility": "第一行重新生成现部署基线并与作业 148374 逐位比对 sha256，2/2 一致"
+  },
+  "training": {
+    "job": 150042,
+    "hardware": "4 × NVIDIA RTX A6000（单节点）",
+    "parallel": {"world": 4, "dp": 1, "sp": 4},
+    "steps": 2000,
+    "ckpt_every": 500,
+    "seconds_per_step": 27.3,
+    "elapsed": "15:16:25",
+    "exit": "COMPLETED",
+    "warm_start": "edge-text-causal-s1-step12550",
+    "warm_start_sha256": "56bf78e2f18bb7bae12f6856018ec9adbfe44bce20ccbb00975aaf38e240f900",
+    "lr": 2e-06,
+    "seed": 0,
+    "history_window": 9,
+    "forwards_per_rollout": {"denoise": 40, "clean_commit": 10, "total": 50},
+    "val_loss": {"1000": 0.1672, "1500": 0.167, "1700": 0.1668, "2000": 0.1672}
+  },
+  "seam": {
+    "metric": "chunk 跳变 = 九个交界帧的帧间差之和 ÷ 它们前后各 4 帧帧间差均值之和",
+    "variants": [
+      {"id": "reference",  "name": "真实视频",        "chunk": 0.987, "ci": [0.938, 1.032]},
+      {"id": "clean",      "name": "clean 学生（串行）", "chunk": 1.017, "ci": [0.989, 1.049]},
+      {"id": "deployed",   "name": "现部署",          "chunk": 1.074, "ci": [1.047, 1.102]},
+      {"id": "wave1000",   "name": "波前读法 · 1000 步", "chunk": 0.995, "ci": [0.965, 1.026]},
+      {"id": "wave1500",   "name": "波前读法 · 1500 步", "chunk": 1.011, "ci": [0.976, 1.046]},
+      {"id": "wave2000",   "name": "波前读法 · 2000 步", "chunk": 1.014, "ci": [0.982, 1.048]}
+    ],
+    "vs_deployed": {
+      "wave1000": {"chunk": -0.079, "ci": [-0.101, -0.057]},
+      "wave1500": {"chunk": -0.063, "ci": [-0.091, -0.035]},
+      "wave2000": {"chunk": -0.060, "ci": [-0.085, -0.033]}
+    },
+    "vs_clean": {
+      "wave1000": {"chunk": -0.022, "ci": [-0.047, 0.006]},
+      "wave2000": {"chunk": -0.003, "ci": [-0.029, 0.030]}
+    }
+  },
+  "quality": {
+    "absolute": [
+      {"id": "clean",    "lpips": 0.3746, "psnr": 17.4154, "ssim": 0.5777},
+      {"id": "deployed", "lpips": 0.3627, "psnr": 17.1424, "ssim": 0.5610},
+      {"id": "wave1000", "lpips": 0.3626, "psnr": 16.9189, "ssim": 0.5501},
+      {"id": "wave1500", "lpips": 0.3766, "psnr": 16.7789, "ssim": 0.5472},
+      {"id": "wave2000", "lpips": 0.3915, "psnr": 16.3174, "ssim": 0.5374}
+    ],
+    "vs_deployed": {
+      "wave1000": {"lpips": [-0.0001, -0.0066, 0.0061], "psnr": [-0.2235, -0.4004, -0.0300], "ssim": [-0.0109, -0.0208, -0.0001]},
+      "wave1500": {"lpips": [0.0138, 0.0058, 0.0215],   "psnr": [-0.3635, -0.5707, -0.1481], "ssim": [-0.0138, -0.0236, -0.0028]},
+      "wave2000": {"lpips": [0.0288, 0.0175, 0.0395],   "psnr": [-0.8250, -1.0803, -0.5686], "ssim": [-0.0235, -0.0356, -0.0113]}
+    }
+  },
+  "sharpness": {
+    "note": "无参照高频能量，用来区分「画面退化」与「只是偏离真实未来」。36 个会话按会话配对，4000 次自助，rng 0。",
+    "sobel": {"wave1000": 5.8319, "wave2000": 5.5512, "reference": 6.27, "diff": [-0.2808, -0.3539, -0.2097]},
+    "laplacian": {"wave1000": 230.7, "wave2000": 212.5, "reference": 300.6, "diff": [-18.2, -22.8, -13.7]},
+    "clips_where_2000_softer": "72 条里 65 条",
+    "per_block_pct": [-1.9, -3.3, -3.5, -4.1, -3.9, -4.8, -5.3, -6.7, -7.8, -8.3]
+  }
+}
