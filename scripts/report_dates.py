@@ -3,7 +3,7 @@ import html
 
 
 def with_date_navigation(page, date):
-    entries = [('2026-11-29', '2026-11-29.html', '11.29 · 按部署读法重训'),
+    entries = [('2026-11-29', '2026-11-29.html', '11.29 · 按流水线读法重训'),
                ('2026-10-29', '2026-10-29.html', '10.29 · Edge × Nano 推理'),
                ('2026-10-27', '2026-10-27.html', '10.27 · Noisy KV + GAN'),
                ('2026-10-25', 'index.html', '10.25 · Stage 3 蒸馏')]
