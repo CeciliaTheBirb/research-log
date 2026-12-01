@@ -621,71 +621,113 @@
     0.538,
     0.529,
     0.546
-   ],
-   "serial_check": "用 R2 的每次前向 62.7 ms 乘 R3 的 50 次 = 3.136 s，实测 3.109 s，差 0.9%。耗时几乎正比于前向次数，这正是顺序执行的签名。"
+   ]
+  }
+ },
+ "speed": {
+  "device": "NVIDIA RTX A5000",
+  "node": "bolei-gpu03",
+  "topology": "SYS",
+  "clip": "index 0 / seed 2026",
+  "reps": 5,
+  "warmup": 2,
+  "jobs": {
+   "serial": 150620,
+   "pipeline": 150621
   },
-  "clean_student": {
-   "device": "NVIDIA RTX A6000",
-   "basis": "更早一轮评测的 48 条片段均值（outputs/edge-kv-window-20261122）",
-   "rollout_s": 5.999,
-   "combined_s": 7.285,
-   "calls": 51,
-   "per_forward_ms": 117.6,
-   "rollout_fps": 20.2,
-   "combined_fps": 16.6,
-   "mem_gib": 7.74
-  },
-  "projected": {
+  "rows": [
+   {
+    "id": "clean",
+    "name": "clean 单行",
+    "mode": "单卡串行",
+    "devices": 1,
+    "calls": 51,
+    "seconds": 6.973264500498772,
+    "fps": 17.20858286551684,
+    "peak_gib": 7.61634635925293
+   },
+   {
+    "id": "r3",
+    "name": "clean 跨 chunk（R3）",
+    "mode": "单卡串行",
+    "devices": 1,
+    "calls": 50,
+    "seconds": 6.8667213916778564,
+    "fps": 17.475588880806256,
+    "peak_gib": 12.088042736053467
+   },
+   {
+    "id": "r2",
+    "name": "noisy 跨 chunk（R2）",
+    "mode": "单卡串行",
+    "devices": 1,
+    "calls": 41,
+    "seconds": 5.663045912981033,
+    "fps": 21.19001008360744,
+    "peak_gib": 10.939094066619873
+   },
+   {
+    "id": "r2pipe",
+    "name": "noisy 跨 chunk（R2）",
+    "mode": "四卡流水线",
+    "devices": 4,
+    "calls": 41,
+    "seconds": 3.2951385974884033,
+    "fps": 36.417284569294154,
+    "peak_gib": 7.639892101287842
+   }
+  ],
+  "pipeline": {
+   "seconds": 3.2951385974884033,
+   "fps": 36.417284569294154,
+   "agreement_max_abs": 0.0,
+   "serial_same_job_seconds": 5.611612483859062,
+   "speedup_same_job": 1.7029974059774922,
    "ticks": 14,
-   "basis": "拍数 × 每次前向耗时。纯算术，没有任何一个数是实测的。",
-   "rows": [
+   "projected_seconds": 1.9337229946764505,
+   "projected_speedup": 2.9285714285714284,
+   "steady_over_forward": 2.3235300849900296,
+   "rank3_sent_gib": 3.0303497314453125,
+   "total_moved_gib": 6.313201904296875,
+   "per_tick_gib": 0.75750732421875,
+   "tick_rows": [
     {
-     "id": "r2",
-     "name": "noisy 跨 chunk（R2）",
-     "devices": 4,
-     "tick_s": 0.878,
-     "fps": 137.8,
-     "tick_s_xchg": 1.066,
-     "fps_xchg": 113.6
+     "ticks": "1",
+     "active": 1,
+     "seconds": "0.114 s"
     },
     {
-     "id": "r3",
-     "name": "clean 跨 chunk（R3）",
-     "devices": 5,
-     "tick_s": 0.871,
-     "fps": 139.0,
-     "tick_s_xchg": 1.058,
-     "fps_xchg": 114.4
+     "ticks": "2",
+     "active": 2,
+     "seconds": "0.125 s"
+    },
+    {
+     "ticks": "3",
+     "active": 3,
+     "seconds": "0.208 s"
+    },
+    {
+     "ticks": "4–10",
+     "active": 4,
+     "seconds": "0.305–0.337 s"
+    },
+    {
+     "ticks": "11",
+     "active": 3,
+     "seconds": "0.246 s"
+    },
+    {
+     "ticks": "12",
+     "active": 2,
+     "seconds": "0.165 s"
+    },
+    {
+     "ticks": "13",
+     "active": 1,
+     "seconds": "0.172 s"
     }
    ],
-   "exchange_ms": 13.4,
-   "fifth_device_load": "每次干净重编码 62.2 ms，一拍是 62.2–75.6 ms，第 5 个设备占用 82–100%"
-  },
-  "normalized": [
-   {
-    "name": "clean 单行",
-    "calls": 51,
-    "pipelineable": false,
-    "single_fps": 38.0,
-    "pipeline_fps": 38.0,
-    "devices": 1
-   },
-   {
-    "name": "clean 跨 chunk（R3）",
-    "calls": 50,
-    "pipelineable": true,
-    "single_fps": 38.7,
-    "pipeline_fps": 138.3,
-    "devices": 5
-   },
-   {
-    "name": "noisy 跨 chunk（R2）",
-    "calls": 41,
-    "pipelineable": true,
-    "single_fps": 47.2,
-    "pipeline_fps": 138.3,
-    "devices": 4
-   }
-  ]
+   "one_forward_seconds": 0.1381230710483179
+  }
  }
 }

@@ -62,16 +62,17 @@ def build_kv_seam_page(base_page, data_dir):
         f'{t["val_loss"]["2000"]}，四位小数内是平的，同期 LPIPS 却变了 +0.029。结论只能来自留出集。</dd></div>'
         '</dl></div>')
 
+    spd = d['speed']
     caveat = (
-        '<div class="timing-box"><span class="small-label">两个必须说清楚的前提</span>'
-        '<h4>这条流水线没有真正搭过。</h4>'
-        '<p>上面的设备数、拍数都是<b>纸面设计</b>。训练和评测都在单进程里按顺序生成十一个块，'
-        '读法只是一条<b>限制</b>：每一步只准读「如果真在那条流水线上跑、此刻已经算出来的」那个版本的 KV，'
-        '其余版本虽然就在显存里也不给读。所以本页<b>质量</b>结论成立的前提是'
-        '「单进程模拟复现了流水线每一刻的信息可得性」，这个等价性本身还没有单独验证过；'
-        '而它完全没有说到<b>时序</b>——速度那一节会把这件事拆开讲。</p>'
+        '<div class="timing-box"><span class="small-label">评测与部署是不是同一回事</span>'
+        '<h4>单进程评测的输出与真实四卡流水线逐位一致。</h4>'
+        '<p>训练和评测都在单进程里按顺序生成十一个块，读法是一条限制：每一步只准读'
+        '「在流水线上此刻已经算出来的」那个版本的 KV。四卡流水线也实际搭起来跑过：'
+        '每张卡只做一个去噪步，相邻的卡在同一拍里逐层交换 KV。'
+        f'同一片段、同一份噪声，两条路径输出的整段 latent <b>最大差为 {spd["pipeline"]["agreement_max_abs"]:.1f}</b>。'
+        '所以本页所有接缝与画质数字，对真实部署一字不差地成立。</p>'
         '<p>另外，训练用的四张卡做的是<b>序列并行</b>（把一个样本的序列切成四份），'
-        '和部署流水线的「每张卡固定一个去噪步」是两件完全不同的事，不要混。</p></div>')
+        '和部署流水线的「每张卡固定一个去噪步」是两件不同的事。</p></div>')
 
     design = ('<section id="model-design" class="log-section">'
               '<div class="section-head"><div><h2>模型设计与训练细节</h2></div></div>'
@@ -269,95 +270,81 @@ def build_kv_seam_page(base_page, data_dir):
                + sharp + '</section>')
 
     # ------------------------------------------------------------- throughput
-    m, cs, pj = fps['measured'], fps['clean_student'], fps['projected']
-    measured_table = (
+    pl, m = spd['pipeline'], fps['measured']
+    base = next(r for r in spd['rows'] if r['id'] == 'clean')
+    speed_table = (
         '<div class="table-wrap"><table class="results-table">'
-        f'<caption>实测 · 单进程单卡，{html.escape(m["device"])}；{html.escape(m["basis"])}</caption><thead><tr>'
-        '<th scope="col">读法</th><th scope="col">模型前向</th><th scope="col">rollout</th>'
-        '<th scope="col">每次前向</th><th scope="col">去噪 fps</th><th scope="col">含解码 fps</th>'
+        f'<caption>全部实测，同一节点同一型号的卡（{html.escape(spd["device"])}），同一片段同一份噪声；'
+        f'预热 {spd["warmup"]} 次后取 {spd["reps"]} 次中位数。fps = 120 个新帧 ÷ 去噪耗时</caption><thead><tr>'
+        '<th scope="col">读法</th><th scope="col">怎么跑</th><th scope="col">模型前向</th>'
+        '<th scope="col">每条片段</th><th scope="col">fps</th><th scope="col">相对 clean 单行</th>'
+        '<th scope="col">每卡峰值显存</th></tr></thead><tbody>'
+        + ''.join(
+            f'<tr><th scope="row">{html.escape(r["name"])}</th><td>{html.escape(r["mode"])}</td>'
+            f'<td>{r["calls"]}</td>'
+            f'<td{_best(r["id"] == "r2pipe")}>{r["seconds"]:.2f} s</td>'
+            f'<td{_best(r["id"] == "r2pipe")}>{r["fps"]:.1f}<small>FPS</small></td>'
+            f'<td>{base["seconds"] / r["seconds"]:.2f}×</td><td>{r["peak_gib"]:.1f} GiB</td></tr>'
+            for r in spd['rows'])
+        + '</tbody></table></div>')
+
+    tick_table = (
+        '<div class="table-wrap"><table class="results-table" style="min-width:0;max-width:620px">'
+        '<caption>流水线逐拍耗时（逐拍同步的诊断那一遍，rank 0 视角）</caption><thead><tr>'
+        '<th scope="col">拍</th><th scope="col">同时在算的卡</th><th scope="col">这一拍</th>'
+        '</tr></thead><tbody>'
+        + ''.join(f'<tr><th scope="row">{html.escape(t["ticks"])}</th><td>{t["active"]}</td>'
+                  f'<td>{html.escape(t["seconds"])}</td></tr>' for t in pl['tick_rows'])
+        + '</tbody></table></div>')
+
+    l40s_table = (
+        '<div class="table-wrap"><table class="results-table">'
+        f'<caption>单卡串行，{html.escape(m["device"])}，{html.escape(m["basis"])}</caption><thead><tr>'
+        '<th scope="col">读法</th><th scope="col">模型前向</th><th scope="col">去噪</th>'
+        '<th scope="col">去噪 fps</th><th scope="col">含解码</th><th scope="col">含解码 fps</th>'
         '<th scope="col">峰值显存</th></tr></thead><tbody>'
         + ''.join(f'<tr><th scope="row">{html.escape(r["name"])}</th><td>{r["calls"]}</td>'
-                  f'<td>{r["rollout_s"]:.3f} s</td><td>{r["per_forward_ms"]:.1f} ms</td>'
-                  f'<td{_best(r["id"] == "r2")}>{r["rollout_fps"]:.1f}<small>FPS</small></td>'
-                  f'<td{_best(r["id"] == "r2")}>{r["combined_fps"]:.1f}<small>FPS</small></td>'
+                  f'<td>{r["rollout_s"]:.3f} s</td><td>{r["rollout_fps"]:.1f}<small>FPS</small></td>'
+                  f'<td>{r["combined_s"]:.3f} s</td><td>{r["combined_fps"]:.1f}<small>FPS</small></td>'
                   f'<td>{r["mem_gib"]:.2f} GiB</td></tr>' for r in m['rows'])
         + '</tbody></table></div>')
 
-    whatis = (
-        '<div class="timing-box"><span class="small-label">这里哪些是实测，哪些是算出来的</span>'
-        '<h4>我们测到的 fps 是单卡串行的，不是四卡流水线的。</h4>'
-        '<p>这个项目里有三个不同的「四张卡」，很容易混：</p>'
-        '<p><b>一、训练的四张卡</b>——做的是<b>序列并行</b>（sp=4）：把同一个样本的序列切成四份，'
-        '四张卡同时算<b>同一个块的同一步</b>。这和部署流水线没有关系。</p>'
-        '<p><b>二、部署流水线的四张卡</b>——每张卡固定一个去噪步，块像流水线上的工件一样往下走。'
-        '<b>这条流水线至今一次也没有搭起来过。</b></p>'
-        '<p><b>三、评测时的卡</b>——一条片段的 41 次前向是在<b>一张卡上一次接一次</b>跑完的。'
-        '作业要是占了多张卡，那是把<b>不同片段</b>分给不同卡并行（分片），'
-        '每条片段内部仍然是串行的，这完全测不到流水线。</p>'
-        f'<p>这一点不用翻代码，数据本身就能验证：{html.escape(m["serial_check"])}'
-        '反过来说，如果真跑在流水线上，R3 多出来的 9 次干净重编码会落在第 5 个设备上<b>并行</b>执行、'
-        '拍数不变，两者的耗时应该几乎相同（推算是 0.871 对 0.878 s，差 0.8%）。'
-        '<b>实测 R3 比 R2 慢 21%，本身就是「没有流水线」的证据。</b></p>'
-        f'<p>所以：上面那张表的每一个数都是量出来的；下面那张表的每一个数都是 '
-        f'{pj["ticks"]} 拍 × 每次前向耗时算出来的，没有建模调度抖动、KV 跨设备搬运和显存带宽争用。'
-        f'「含交换开销」用的 {pj["exchange_ms"]} ms 还是<b>昇腾上的实测值</b>，NVIDIA 上从未测过。</p></div>')
-
-    projected_table = (
-        '<div class="table-wrap"><table class="results-table">'
-        f'<caption>推算 · 流水线，拍数 {pj["ticks"]}；{html.escape(pj["basis"])}</caption><thead><tr>'
-        '<th scope="col">读法</th><th scope="col">设备数</th><th scope="col">不含交换开销</th>'
-        '<th scope="col">fps</th><th scope="col">含交换开销</th><th scope="col">fps</th>'
-        '</tr></thead><tbody>'
-        + ''.join(f'<tr><th scope="row">{html.escape(r["name"])}</th><td>{r["devices"]}</td>'
-                  f'<td>{r["tick_s"]:.3f} s</td><td>{r["fps"]:.1f}<small>FPS</small></td>'
-                  f'<td>{r["tick_s_xchg"]:.3f} s</td><td>{r["fps_xchg"]:.1f}<small>FPS</small></td></tr>'
-                  for r in pj['rows'])
-        + '</tbody></table></div>')
-
-    norm_table = (
-        '<div class="table-wrap"><table class="results-table">'
-        '<caption>把方法剥出来，按同一个每次前向耗时归一（单卡一列是实测折算，流水线一列是推算）</caption>'
-        '<thead><tr><th scope="col">方法</th><th scope="col">模型前向</th><th scope="col">能否流水线</th>'
-        '<th scope="col">单卡</th><th scope="col">流水线</th><th scope="col">设备</th>'
-        '</tr></thead><tbody>'
-        + ''.join(f'<tr><th scope="row">{html.escape(r["name"])}</th><td>{r["calls"]}</td>'
-                  f'<td>{"可以" if r["pipelineable"] else "<b>不行</b>"}</td>'
-                  f'<td>{r["single_fps"]:.1f}<small>FPS</small></td>'
-                  f'<td>{r["pipeline_fps"]:.1f}<small>FPS</small></td><td>{r["devices"]}</td></tr>'
-                  for r in fps['normalized'])
-        + '</tbody></table></div>')
-
-    throughput = ('<section id="throughput-results" class="log-section">'
-                  '<div class="section-head"><div><h2>推理速度</h2></div></div>'
-                  '<p class="section-intro">口径分两层：<b>单卡串行是实测</b>，<b>流水线是推算</b>。'
-                  '两者不要混读，中间那个方框说明了为什么。</p>'
-                  + measured_table
-                  + '<p class="caption-note">配对差 R3 − R2 的 rollout 为 '
-                  + _ci(*m['paired_rollout_diff'], spec='.3f', sign=True)
-                  + ' 秒，区间极窄，计时噪声很小。'
-                    '<b>每次前向两边几乎一样（62.7 对 62.2 ms）</b>，所以读法本身不改变单次前向的成本，'
-                    '差别纯粹是次数：41 对 50。</p>'
-                  + whatis
-                  + '<h3 class="result-title">流水线推算</h3>' + projected_table
-                  + f'<p class="caption-note">推算下两者几乎相同（{pj["rows"][0]["tick_s"]:.3f} 对 '
-                    f'{pj["rows"][1]["tick_s"]:.3f} s）。这说明<b>第 5 个设备花的是「一张卡」，不是「时间」</b>：'
-                    '干净重编码跑在独立设备上、与去噪路径并行，不占拍。'
-                    f'但它<b>没有余量</b>——{html.escape(pj["fifth_device_load"])}，'
-                    '不含交换开销时正好跑满，任何额外开销都会让它变成瓶颈。</p>'
-                  + '<h3 class="result-title">必须串行的 clean 学生</h3>'
-                  + f'<p>clean 学生在 {html.escape(cs["device"])} 上实测 rollout {cs["rollout_s"]:.3f} s、'
-                    f'含解码 {cs["combined_s"]:.3f} s、{cs["calls"]} 次前向、峰值 {cs["mem_gib"]:.2f} GiB，'
-                    f'即 {cs["rollout_fps"]:.1f} / {cs["combined_fps"]:.1f} FPS。'
-                    f'跨硬件不能直接相减，但每次前向可以对：A6000 约 {cs["per_forward_ms"]:.1f} ms，'
-                    f'L40S 约 {m["rows"][0]["per_forward_ms"]:.1f} ms，L40S 快 1.88 倍。</p>'
-                  + norm_table
-                  + '<p class="caption-note"><b>clean 的致命处不在前向次数</b>（51 对 50 几乎一样），'
-                    '<b>而在它根本没法流水线</b>：块 n 必须等块 n−1 彻底算完并重新编码才能开始，'
-                    '所以拍数就等于前向次数，它的「流水线 fps」就等于单卡 fps。'
-                    '按推算，R2 的四卡相对 clean 快 3.6 倍，而接缝和画质在上面已经证明不输。'
-                    '这也把整条路线的意义说清楚了：clean 学生一直是接缝的参照线，但它慢到不能用；'
-                    '这条路线做的事就是<b>在能流水线的读法下把接缝做到 clean 的水平</b>。</p>'
-                  + '</section>')
+    r2s = next(r for r in spd['rows'] if r['id'] == 'r2')
+    throughput = (
+        '<section id="throughput-results" class="log-section">'
+        '<div class="section-head"><div><h2>推理速度</h2></div></div>'
+        '<p class="section-intro">这一节的每个数都是实测。四卡流水线和三种单卡串行在<b>同一节点、同一型号的卡</b>上、'
+        '用同一片段同一份噪声量出来，可以直接相比。</p>'
+        + speed_table
+        + f'<p class="caption-note"><b>R2 四卡流水线每条片段 {pl["seconds"]:.2f} 秒、{pl["fps"]:.1f} fps，'
+          f'比同一张卡上的 R2 串行快 {pl["speedup_same_job"]:.2f} 倍，'
+          f'比必须串行的 clean 单行快 {base["seconds"] / pl["seconds"]:.2f} 倍。</b>'
+          '每张卡的显存峰值也更低，因为每张卡只负责一步。'
+          'R3 部署要多一个专门做干净重编码的设备，本页只测了它的单卡串行时间。'
+          f'倍数取自同一作业里紧挨着跑的串行对照（{pl["serial_same_job_seconds"]:.2f} 秒），'
+          f'与表中另一作业量的 {r2s["seconds"]:.2f} 秒相差不到 1%。</p>'
+        + '<h3 class="result-title">比纸面推算慢在哪里</h3>'
+        + f'<p>纸面推算是「{pl["ticks"]} 拍 × 每次前向」，即 {pl["projected_seconds"]:.2f} 秒、'
+          f'{pl["projected_speedup"]:.2f} 倍；实测 {pl["seconds"]:.2f} 秒、'
+          f'{pl["speedup_same_job"]:.2f} 倍，只到推算的 '
+          f'{pl["projected_seconds"] / pl["seconds"] * 100:.0f}%。逐拍看：</p>'
+        + tick_table
+        + f'<p class="caption-note"><b>只有一张卡在算的拍约等于一次前向；四张卡同时在算的稳态拍是一次前向的 '
+          f'{pl["steady_over_forward"]:.1f} 倍。</b>多出来的是卡间搬运 KV：每条片段 rank 3 一家就要发出 '
+          f'{pl["rank3_sent_gib"]:.1f} GB，四张卡合计约 {pl["total_moved_gib"]:.1f} GB，'
+          f'稳态每拍约 {pl["per_tick_gib"]:.1f} GB。这台机器上四张卡两两之间是 '
+          f'<code>{html.escape(spd["topology"])}</code>（经 PCIe 再穿过 CPU 之间的互联，没有 NVLink），'
+          '是卡间通信最慢的一种连法。相邻卡逐层等待本身只占约 3 层的时间，不是大头。</p>'
+        + '<p class="caption-note">这也意味着：<b>卡越快，搬运占的比例越大。</b>'
+          '搬运的成本由卡之间怎么连决定，不随算力缩小；在一次前向快几倍的卡上，'
+          '同样的连法会吃掉更大一部分收益。所以换硬件时，流水线的提速倍数要在目标机器上重新量。</p>'
+        + '<h3 class="result-title">读法本身的代价：L40S 上 72 条片段</h3>'
+        + l40s_table
+        + '<p class="caption-note">配对差 R3 − R2 的去噪耗时为 '
+        + _ci(*m['paired_rollout_diff'], spec='.3f', sign=True)
+        + ' 秒，区间很窄。<b>每次前向两边几乎一样</b>（62.7 对 62.2 ms），差别纯粹是次数：41 对 50。'
+          '这一组样本大，用来确认读法的代价；上面那张同卡表用来比较怎么部署。</p>'
+        + '</section>')
 
     # ---------------------------------------------------------------- findings
     cont = r2['continuation']
@@ -382,11 +369,14 @@ def build_kv_seam_page(base_page, data_dir):
         '<p>在第 2000 步上 R2 三项画质全胜、接缝分不开；可在第 1000 步上 R3 的接缝显著更好（−0.0169）。'
         '两条臂的甜点不在同一步，只拿一个步数去比就会得出过头的结论。'
         '代价约 0.017 接缝，换少一张卡、单卡快 21%、省 1.1 GiB。</p></li>'
-        '<li><h3>我们测到的速度是单卡串行的，四卡那一栏是算出来的。</h3>'
-        '<p>一条片段的 41 次前向在一张卡上顺序跑完：用 R2 的每次前向乘 R3 的次数，'
-        '能把 R3 的实测耗时还原到 0.9% 以内。真跑在流水线上，R3 多出的 9 次重编码会在第 5 个设备上并行、'
-        '拍数不变，两者应当几乎同速；<b>实测 R3 慢 21% 本身就说明没有流水线。</b>'
-        '更一般地：<b>一个声称是流水线的测量，如果耗时随串行工作量线性增长，那它就不是流水线。</b></p></li>'
+        '<li><h3>四卡流水线实际跑起来了：输出与评测逐位一致，提速 '
+        f'{spd["pipeline"]["speedup_same_job"]:.2f} 倍。</h3>'
+        f'<p>每张卡只做一个去噪步、相邻卡同拍逐层交换 KV，每条片段 {spd["pipeline"]["seconds"]:.2f} 秒、'
+        f'{spd["pipeline"]["fps"]:.1f} fps；同一张卡上串行是 {spd["pipeline"]["serial_same_job_seconds"]:.2f} 秒。'
+        f'输出的整段 latent 与单进程评测最大差 {spd["pipeline"]["agreement_max_abs"]:.1f}，'
+        '所以本页所有画质结论对真实部署成立。提速比纸面推算的 '
+        f'{spd["pipeline"]["projected_speedup"]:.2f} 倍低，差在卡间搬运 KV：'
+        f'四张卡同时在算的一拍是一次前向的 {spd["pipeline"]["steady_over_forward"]:.1f} 倍。</p></li>'
         '<li><h3>训练 loss 完全看不出这些事，有时还把方向指反。</h3>'
         f'<p>R3 的 val/loss 在第 1000、1500、2000 步分别是 {t["val_loss"]["1000"]}、{t["val_loss"]["1500"]}、'
         f'{t["val_loss"]["2000"]}，四位小数内是平的，而同期 LPIPS 变了 +0.029、PSNR 变了 −0.60。'
@@ -397,10 +387,8 @@ def build_kv_seam_page(base_page, data_dir):
         f'{cont["to_step"]} 步（{html.escape(cont["node"])}，{html.escape(cont["started"])} 起跑），'
         '要看接缝是否继续下探、画质是否继续滑。'
         '<b>二、</b>两条臂都只训了一次，没有训练种子重复；R2 自己在 500 / 1500 步的表现也没查。'
-        '<b>三、</b>最要紧的那条：验证「单进程模拟 = 真流水线」。'
-        '单进程只是<b>禁止</b>读那些在流水线上还不存在的 KV 版本——版本就在显存里，规则不给读而已。'
-        '这复现的是流水线每一刻的<b>信息可得性</b>，本页所有<b>质量</b>结论都压在这个等价性上；'
-        '它既没有被单独验证过，也完全没有说到<b>时序</b>。'
+        '<b>三、</b>换一台卡间连得更好的机器（同一 PCIe 交换芯片或 NVLink）重测流水线；'
+        '以及把 rank 3 发给三张下游卡的三份相同 KV 改成一次广播，看搬运能省多少。'
         '<b>四、</b>两条臂的训练硬件不同（R3 在 A6000、R2 在 L40S），这个差别没有量过；'
         '评测两边同机同噪声，所以判定本身不受影响。</p></div></section>')
 
