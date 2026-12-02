@@ -3,7 +3,8 @@ import html
 
 
 def with_date_navigation(page, date):
-    entries = [('2026-11-29', '2026-11-29.html', '11.29 · 按流水线读法重训'),
+    entries = [('2026-12-02', '2026-12-02.html', '12.02 · 接缝跳变怎么量'),
+               ('2026-11-29', '2026-11-29.html', '11.29 · 按流水线读法重训'),
                ('2026-10-29', '2026-10-29.html', '10.29 · Edge × Nano 推理'),
                ('2026-10-27', '2026-10-27.html', '10.27 · Noisy KV + GAN'),
                ('2026-10-25', 'index.html', '10.25 · Stage 3 蒸馏')]
@@ -12,7 +13,10 @@ def with_date_navigation(page, date):
         + (' aria-current="page"' if day == date else '')
         + f'><span aria-hidden="true">▤</span><span>{label}</span></a>'
         for day, url, label in entries)
-    sections = ([('model-design', '模型设计与训练细节'), ('results', '定性与定量结果'),
+    sections = ([('metric', '现行指标与失效'), ('labels', '0052 逐帧盲标'), ('curves', '逐帧曲线'),
+                 ('threshold', '看得见的门槛'), ('findings', 'Findings')]
+                if date == '2026-12-02' else
+                [('model-design', '模型设计与训练细节'), ('results', '定性与定量结果'),
                  ('quality-results', '质量指标'), ('sharpness', '是真的更糊吗'),
                  ('throughput-results', '推理速度'), ('findings', 'Findings')]
                 if date == '2026-11-29' else

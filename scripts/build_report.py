@@ -247,4 +247,10 @@ if kv_seam_data.exists():
     kv_page = build_kv_seam_page(page, kv_seam_data)
     assert '@@' not in kv_page
     (r / 'docs/2026-11-29.html').write_text(kv_page)
+seam_metric_data = r / 'data/2026-12-02/seam-metric'
+if seam_metric_data.exists():
+    from report_seam_metric import build_seam_metric_page
+    seam_page = build_seam_metric_page(page, seam_metric_data)
+    assert '@@' not in seam_page
+    (r / 'docs/2026-12-02.html').write_text(seam_page)
 print('Built date-indexed research pages')
